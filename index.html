@@ -8,10 +8,12 @@
 <meta name="apple-mobile-web-app-title" content="Sugar Bugs">
 <meta name="theme-color" content="#2b1a3f">
 <title>Sugar Bug Brush</title>
+<link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
-/* Layout idea: the camera fills the screen like a mirror; sugar bugs sit on his mouth; tooth progress along the top; dinosaur cheer squad along the bottom. */
+/* Layout: the camera fills the screen like a mirror; sugar bugs sit on his mouth; tooth progress along the top;
+   the toy train (train.js) runs along the bottom and collects the gems. */
 :root{
   color-scheme: dark;
   --ink:#2b1a3f;
@@ -19,61 +21,105 @@
   --sun:#ffc93c;
   --mint:#5fe0b5;
   --cream:#fff6e3;
-  --bug:#c9d83c;
+  --trainH:0px;
+  --sat:env(safe-area-inset-top,0px);
+  --sab:env(safe-area-inset-bottom,0px);
+  --sal:env(safe-area-inset-left,0px);
+  --sar:env(safe-area-inset-right,0px);
   --font-display:"Baloo 2","Trebuchet MS",system-ui,sans-serif;
   --font-body:"Nunito","Segoe UI",system-ui,sans-serif;
-  --shadow:0 4px 0 rgba(43,26,63,.4);
+  --shadow:0 4px 0 rgba(43,26,63,.45);
 }
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
 html,body{height:100%;background:var(--ink);color:var(--ink);font-family:var(--font-body);font-weight:600;overflow:hidden;
-  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-touch-callout:none}
 video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 #view,#dinos{position:fixed;inset:0;width:100%;height:100%;display:block}
-#dinos{pointer-events:none}
-#hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;
-  padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#dinos{pointer-events:none;z-index:1}
 button{font-family:var(--font-display);cursor:pointer;border:3px solid var(--ink);color:var(--ink);pointer-events:auto}
 button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 
-.top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.teeth{display:flex;gap:10px;background:rgba(255,246,227,.92);border:3px solid var(--ink);border-radius:24px;padding:8px 12px;box-shadow:var(--shadow)}
-.slot{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;border:3px solid var(--ink);
-  background:conic-gradient(var(--mint) calc(var(--p,0) * 1%), #e8dcc4 0)}
-.slot svg{width:30px;height:30px}
+/* ---- play HUD ---- */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:3}
+.top{position:absolute;top:calc(max(10px,var(--sat)));left:calc(max(12px,var(--sal)));right:calc(max(12px,var(--sar)) + 66px);
+  display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.teeth{display:flex;gap:8px;background:rgba(255,246,227,.94);border:3px solid var(--ink);border-radius:999px;padding:6px 10px;box-shadow:var(--shadow)}
+.slot{--p:0;position:relative;width:50px;height:50px;border-radius:50%;display:grid;place-items:center;border:3px solid var(--ink);
+  background:conic-gradient(var(--mint) calc(var(--p) * 1%), #eadfc8 0);transition:background .2s}
+.slot svg{width:28px;height:28px;overflow:visible}
 .slot svg path{fill:#fff;stroke:var(--ink);stroke-width:2.2;stroke-linejoin:round}
-.slot.active{transform:scale(1.15);box-shadow:0 0 0 5px var(--sun)}
-.slot.done svg path{fill:var(--sun)}
-.side{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
-.small{background:rgba(255,246,227,.92);border-radius:16px;padding:6px 12px;font-size:14px;font-weight:800;min-height:44px;box-shadow:var(--shadow)}
+.slot.active{box-shadow:0 0 0 4px var(--sun);animation:pulse 1.3s ease-in-out infinite}
+.slot.done{background:var(--sun)}
+.slot.done svg path{fill:#fffbe8}
+.slot.done::after{content:"";position:absolute;right:-4px;top:-5px;width:16px;height:16px;background:#fff;
+  clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:twinkle 1.6s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.13)}}
+@keyframes twinkle{50%{transform:scale(.55) rotate(45deg);opacity:.7}}
+#left{font-size:13px;font-weight:800;color:#fff;background:rgba(43,26,63,.55);border-radius:999px;padding:2px 10px;letter-spacing:.02em;margin-left:8px}
+#say{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--trainH) + 12px);
+  background:rgba(43,26,63,.84);color:#fff;font-family:var(--font-display);font-weight:800;font-size:clamp(22px,4.2vw,40px);line-height:1.15;
+  border-radius:22px;padding:8px 22px;text-align:center;width:max-content;max-width:min(88vw,640px);text-wrap:balance;transition:opacity .35s,transform .35s}
+#say.quiet{opacity:0;transform:translateX(-50%) scale(.92)}
+#status{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(10px,var(--sat)) + 92px);
+  background:rgba(43,26,63,.7);color:#fff;border-radius:999px;padding:5px 14px;font-size:14px;white-space:nowrap;font-weight:800;text-align:center;max-width:90vw}
 
-.middle{flex:1;display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:14px}
-#say{background:rgba(43,26,63,.82);color:#fff;font-family:var(--font-display);font-weight:800;font-size:clamp(22px,4vw,38px);
-  border-radius:20px;padding:6px 20px;text-align:center;max-width:90%;text-wrap:balance;transition:opacity .3s}
-#say.quiet{opacity:0}
-#status{background:rgba(43,26,63,.7);color:#fff;border-radius:14px;padding:4px 12px;font-size:13px;margin-bottom:4px}
+/* ---- gear (grown-ups) ---- */
+#gear{position:fixed;z-index:8;top:calc(max(10px,var(--sat)));right:calc(max(12px,var(--sar)));width:56px;height:56px;border-radius:50%;
+  background:rgba(255,246,227,.94);display:grid;place-items:center;box-shadow:var(--shadow);padding:0}
+#gear svg{width:30px;height:30px}
 
-#cover{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 50% 30%,#7a45b8,#2b1a3f 70%);z-index:5}
-.card{background:var(--cream);border:4px solid var(--ink);border-radius:28px;box-shadow:0 8px 0 var(--ink);padding:22px 24px 24px;width:100%;max-width:480px;display:flex;flex-direction:column;gap:12px}
-.card h1,.card h2{font-family:var(--font-display);font-weight:800;line-height:1;text-wrap:balance}
-.card h1{font-size:46px;color:var(--plum)}
-.card h2{font-size:38px;color:var(--plum)}
-.card p{font-size:17px;line-height:1.4;max-width:42ch}
-.card .fine{font-size:14px;opacity:.8}
-.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
-.big{flex:1;background:var(--sun);border-radius:20px;padding:12px 20px;font-size:28px;font-weight:800;min-height:64px;box-shadow:0 6px 0 var(--ink)}
+/* ---- cards ---- */
+#cover{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:auto;
+  padding:calc(max(16px,var(--sat)) + 58px) calc(max(16px,var(--sar))) calc(var(--trainH) + 12px) calc(max(16px,var(--sal)))}
+#cover.dim{background:linear-gradient(to bottom,rgba(43,26,63,.5) calc(100% - var(--trainH) - 30px),rgba(43,26,63,0) calc(100% - var(--trainH) + 10px))}
+.card{background:var(--cream);border:4px solid var(--ink);border-radius:30px;box-shadow:0 8px 0 var(--ink);padding:20px 24px 22px;width:100%;max-width:470px;
+  display:flex;flex-direction:column;gap:12px;align-items:stretch;text-align:center;flex-shrink:0;margin:auto 0}
+.card h1,.card h2{font-family:var(--font-display);font-weight:800;line-height:1;text-wrap:balance;color:var(--plum)}
+.card h1{font-size:clamp(38px,8vw,52px)}
+.card h2{font-size:clamp(32px,6.5vw,42px)}
+.card p{font-size:18px;line-height:1.35;text-wrap:balance}
+.card .fine{font-size:14px;opacity:.75;line-height:1.35}
+.hero{display:flex;justify-content:center;gap:6px;height:64px;margin-top:-6px}
+.hero img{width:64px;height:64px;animation:bob 1.6s ease-in-out infinite}
+.hero img:nth-child(2){animation-delay:-.4s}.hero img:nth-child(3){animation-delay:-.8s}.hero img:nth-child(4){animation-delay:-1.2s}
+@keyframes bob{50%{transform:translateY(-7px) rotate(4deg)}}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+.big{flex:1;background:var(--sun);border-radius:22px;padding:10px 20px;font-size:30px;font-weight:800;min-height:72px;box-shadow:0 6px 0 var(--ink);white-space:nowrap}
 .big:active{transform:translateY(4px);box-shadow:0 2px 0 var(--ink)}
 .big:disabled{opacity:.6}
-.seg{display:flex;gap:8px;align-items:center;font-size:15px;font-weight:800}
-.seg button{background:#fff;border-radius:14px;padding:6px 14px;font-size:17px;min-height:44px}
+.big.alt{background:#fff;font-size:22px;min-height:60px}
+.stamps{display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
+.stamp{width:50px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:800;color:var(--plum)}
+.stamp i{width:46px;height:46px;border-radius:50%;border:3px dashed rgba(90,45,140,.35);display:grid;place-items:center;background:#fff}
+.stamp.on i{border:3px solid var(--ink);background:#fff}
+.stamp svg{width:36px;height:36px}
+.stamp.new i{animation:stampIn .6s cubic-bezier(.3,1.6,.5,1) both .5s}
+@keyframes stampIn{from{transform:scale(2.2) rotate(-20deg);opacity:0}}
+.streak{font-family:var(--font-display);font-weight:800;font-size:21px;color:var(--plum)}
+
+/* ---- settings sheet ---- */
+#sheet{position:fixed;inset:0;z-index:9;background:rgba(43,26,63,.6);display:flex;align-items:center;justify-content:center;overflow:auto;
+  padding:calc(max(16px,var(--sat))) calc(max(16px,var(--sar))) calc(max(16px,var(--sab))) calc(max(16px,var(--sal)))}
+.sheetcard{text-align:left}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:18px;font-weight:800;padding:6px 0;border-bottom:2px dashed rgba(43,26,63,.15)}
+.seg{display:flex;gap:6px}
+.seg button{background:#fff;border-radius:16px;padding:6px 16px;font-size:19px;min-height:50px;min-width:84px}
 .seg button[aria-pressed="true"]{background:var(--mint)}
-.stars{font-family:var(--font-display);font-weight:800;font-size:20px;color:var(--plum)}
 
 #fx{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:4}
 .conf{position:absolute;top:-20px;width:12px;height:18px;border-radius:3px;animation:fall 2.8s linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
-@media (prefers-reduced-motion:reduce){.conf{display:none}}
-@media (max-width:520px){.slot{width:44px;height:44px}.slot svg{width:24px;height:24px}.teeth{gap:6px;padding:6px 8px}.card h1{font-size:38px}}
+@media (prefers-reduced-motion:reduce){.conf{display:none}.slot.active,.hero img{animation:none}}
+@media (max-width:520px){
+  .slot{width:42px;height:42px}.slot svg{width:23px;height:23px}.teeth{gap:5px;padding:5px 7px}
+  #status{top:calc(max(10px,var(--sat)) + 90px)}
+  .card{padding:16px 16px 18px;gap:10px}.card p{font-size:17px}.big{font-size:26px;min-height:64px}
+  .hero{height:52px}.hero img{width:52px;height:52px}
+  .stamps{gap:3px}.stamp{width:38px}.stamp i{width:37px;height:37px;border-width:2.5px!important}.stamp svg{width:28px;height:28px}
+  #say{font-size:24px}
+}
+@media (max-height:560px){.hero{display:none}.card{gap:8px;padding-top:14px}}
 </style>
 </head>
 <body>
@@ -82,25 +128,41 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 <canvas id="dinos"></canvas>
 <div id="hud" hidden>
   <div class="top">
-    <div class="teeth" id="teeth" aria-label="Brushing progress"></div>
-    <div class="side">
-      <button class="small" id="sound" type="button" aria-pressed="false">Sound on</button>
-      <button class="small" id="stop" type="button">Stop</button>
-    </div>
+    <div class="teeth" id="teeth" role="img" aria-label="Brushing progress"></div>
+    <div id="left" aria-label="Time left"></div>
   </div>
-  <div class="middle"><div id="status"></div><div id="say" class="quiet"></div></div>
+  <div id="say" class="quiet" aria-live="polite"></div>
+  <div id="status" hidden></div>
 </div>
+<button id="gear" type="button" aria-label="Grown-up settings">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#5a2d8c" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+</button>
 <div id="cover">
   <div class="card" id="card">
+    <div class="hero" id="hero" aria-hidden="true"></div>
     <h1>Sugar Bug Brush</h1>
-    <p>Sugar bugs are hiding on your teeth. Brush them away and the dinosaurs will come and dance.</p>
-    <div class="seg" role="group" aria-label="Brushing time"><span>Brushing time</span>
-      <button type="button" id="t1" aria-pressed="false">1 min</button>
-      <button type="button" id="t2" aria-pressed="true">2 min</button>
-    </div>
+    <p>Sugar bugs are hiding on your teeth! Brush them into sparkly gems for the dino train.</p>
     <div class="btns"><button class="big" id="go" type="button">Start brushing</button></div>
-    <p class="stars" id="stars"></p>
-    <p class="fine">The camera picture stays on this iPad. Nothing is recorded or sent anywhere.</p>
+    <div class="stamps" id="stamps0" aria-label="Last seven brushes"></div>
+    <p class="fine" id="note">Uses the front camera like a mirror. The picture stays on this iPad. Nothing is recorded or sent anywhere.</p>
+  </div>
+  <div class="card" id="endcard" hidden>
+    <h2>Sparkly clean teeth!</h2>
+    <p id="endtext">All the sugar bugs turned into gems.</p>
+    <div class="stamps" id="stamps1" aria-label="Last seven brushes"></div>
+    <p class="streak" id="streak"></p>
+    <div class="btns"><button class="big" id="again" type="button">Brush again</button></div>
+  </div>
+</div>
+<div id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetT">
+  <div class="card sheetcard">
+    <h2 id="sheetT">Grown-up settings</h2>
+    <div class="row"><span>Brushing time</span><div class="seg" role="group" aria-label="Brushing time">
+      <button type="button" id="t1" aria-pressed="false">1 min</button><button type="button" id="t2" aria-pressed="true">2 min</button></div></div>
+    <div class="row"><span>Sound and voice</span><div class="seg" role="group" aria-label="Sound">
+      <button type="button" id="sOn" aria-pressed="true">On</button><button type="button" id="sOff" aria-pressed="false">Off</button></div></div>
+    <p class="fine">If the camera misses the brushing, tap anywhere on the screen (or press the space bar) to help it along. The picture stays on this iPad. Nothing is recorded or sent anywhere.</p>
+    <div class="btns"><button class="big alt" id="endB" type="button" hidden>End brushing</button><button class="big" id="closeB" type="button">Done</button></div>
   </div>
 </div>
 <div id="fx"></div>
@@ -109,43 +171,54 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 {"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}
 </script>
 <script type="module">
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-
 /* ---------- settings ---------- */
 const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 const SECTIONS = 4, BUGS_PER = 4;
-const ORDER = [0, 1, 3, 2];                       // top-left, top-right, bottom-right, bottom-left (as seen on screen)
+const ORDER = [0, 1, 3, 2];                       // sections by quadrant: 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right (as seen on screen)
 const PROMPTS = ['Brush the top teeth!', 'Now the other top side!', 'Now the bottom teeth!', 'Last one! The other bottom side!'];
-const BUG_COLS = ['#c9d83c', '#e8c43a', '#9fd44a', '#d9b84a'];
+const ARRIVE = ['Toot toot! Aqua is coming!', 'Here comes Lime!', 'Mint is on the train!'];
+const NUDGES = ['Keep brushing!', 'Brush, brush, brush!', 'More gems for the train!'];
+const GEM_COLS = ['#39c6d6', '#ff5fa2', '#ffd84a', '#7be36b'];     // gem colour index 0..3 = train.gem colorIndex
+const BUG_DARK = ['#1c8b9b', '#cc3a7c', '#d9a313', '#42a535'];
+const BUG_LITE = ['#a6f3f9', '#ffc0dc', '#fff3b0', '#d2f9c6'];
+const DINO_COLS = ['#ffa62b', '#39c6d6', '#a8e04a', '#5fe0b5'];    // Amber, Aqua, Lime, Mint
+const INK = '#2b1a3f';
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let totalSecs = 120;
 const store = { get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
-totalSecs = store.get('sb_secs', 120);
-function showTime(){ $('t1').setAttribute('aria-pressed', totalSecs === 60); $('t2').setAttribute('aria-pressed', totalSecs === 120); }
-$('t1').onclick = () => { totalSecs = 60; store.set('sb_secs', 60); showTime(); };
-$('t2').onclick = () => { totalSecs = 120; store.set('sb_secs', 120); showTime(); };
-showTime();
-function showStars(){ const n = store.get('sb_count', 0); $('stars').textContent = n ? 'Teeth brushed ' + n + (n === 1 ? ' time' : ' times') + ' so far' : ''; }
-showStars();
+let totalSecs = store.get('sb_secs', 120) === 60 ? 60 : 120;
+let muted = !!store.get('sb_muted', false);
 
-/* ---------- canvases ---------- */
+/* ---------- canvases and layout ---------- */
 const video = $('cam'), view = $('view'), ctx = view.getContext('2d');
-let W = 0, H = 0, DPR = 1;
-function resize(){ DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; view.width = W * DPR; view.height = H * DPR; resizeDinos(); }
+let W = 0, H = 0, DPR = 1, trainTop = 0, hudBottom = 90, bgGrad = null;
+function resize(){
+  DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; view.width = Math.round(W * DPR); view.height = Math.round(H * DPR);
+  bgGrad = ctx.createRadialGradient(W / 2, H * 0.3, 10, W / 2, H * 0.3, Math.max(W, H) * 0.8); bgGrad.addColorStop(0, '#7a45b8'); bgGrad.addColorStop(0.75, '#2b1a3f');
+  if (train){ try { train.resize(W, H); } catch (e) { console.warn(e); } }
+  layout();
+}
+function layout(){                                       // where the train starts, so the mouth circle and bottom UI stay above it
+  let ty = H - Math.max(16, H * 0.02);
+  if (train){ try { const v = train.topY(); if (isFinite(v) && v > H * 0.4) ty = v; } catch (e) {} }
+  if (Math.abs(ty - trainTop) > 0.5){ trainTop = ty; document.documentElement.style.setProperty('--trainH', Math.max(0, Math.round(H - ty)) + 'px'); }
+  const tb = $('teeth').getBoundingClientRect();
+  hudBottom = tb.height ? tb.bottom + 24 : 100;
+  if (state === 'title') titleSpots();
+}
 addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resize, 250));
 
 /* where the video sits on screen (cover, mirrored) */
 let vw = 640, vh = 480;
-function frameBox(){ const s = Math.max(W / vw, H / vh), dw = vw * s, dh = vh * s; return { ox: (W - dw) / 2, oy: (H - dh) / 2, dw, dh }; }
-function toScreen(x, y){ const b = frameBox(); return [b.ox + (1 - x) * b.dw, b.oy + y * b.dh]; }
-function toVideo(sx, sy){ const b = frameBox(); return [1 - (sx - b.ox) / b.dw, (sy - b.oy) / b.dh]; }
+const FB = { ox: 0, oy: 0, dw: 1, dh: 1 };
+function frameBox(){ const s = Math.max(W / vw, H / vh); FB.dw = vw * s; FB.dh = vh * s; FB.ox = (W - FB.dw) / 2; FB.oy = (H - FB.dh) / 2; return FB; }
 
 /* ---------- face tracking (optional: the game works without it) ---------- */
-let landmarker = null, trackState = 'loading', lastSeen = -1e9, lastVT = -1, lastDetect = 0;
-const face = { ok: false, mx: 0, my: 0, w: 0, ang: 0, open: 0, inner: null };   // smoothed, in screen pixels
+let landmarker = null, trackState = 'loading', lastSeen = -1e9, lastVT = -1, lastDetect = 0, fake = false, fakeOpen = 0.42;
+const INNER = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308, 324, 318, 402, 317, 14, 87, 178, 88, 95];
+const face = { ok: false, mx: 0, my: 0, w: 0, ang: 0, open: 0, inner: new Float32Array(INNER.length * 2), vx: null, vy: 0, vw: 0, speed: 0, lastT: 0 };
 async function loadTracker(){
   try {
     const vision = await import('./lib/mediapipe/vision_bundle.mjs');
@@ -156,129 +229,370 @@ async function loadTracker(){
     trackState = 'ready';
   } catch (e) { console.warn('face tracking unavailable', e); trackState = 'off'; }
 }
-const INNER = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308, 324, 318, 402, 317, 14, 87, 178, 88, 95];
 function track(now){
-  if (!landmarker || video.readyState < 2) return;
+  if (fake || !landmarker || video.readyState < 2) return;
   if (video.currentTime === lastVT || now - lastDetect < 45) return;
   lastVT = video.currentTime; lastDetect = now;
   let res; try { res = landmarker.detectForVideo(video, now); } catch (e) { return; }
   const lm = res && res.faceLandmarks && res.faceLandmarks[0];
   if (!lm) return;
-  lastSeen = now;
-  const P = i => toScreen(lm[i].x, lm[i].y);
-  const L = P(61), Rr = P(291), up = P(13), lo = P(14);
-  const mx = (L[0] + Rr[0]) / 2, my = (up[1] + lo[1]) / 2, w = Math.hypot(Rr[0] - L[0], Rr[1] - L[1]);
-  const ang = Math.atan2(Rr[1] - L[1], Rr[0] - L[0]), open = Math.hypot(lo[0] - up[0], lo[1] - up[1]) / Math.max(1, w);
-  const k = face.ok ? 0.45 : 1;
+  const b = frameBox(), sx = i => b.ox + (1 - lm[i].x) * b.dw, sy = i => b.oy + lm[i].y * b.dh;
+  // mouth corners: whichever is further left ON SCREEN is "left", so the angle is ~0 for an upright face in the mirror
+  let lx = sx(61), ly = sy(61), rx = sx(291), ry = sy(291);
+  if (lx > rx){ let q = lx; lx = rx; rx = q; q = ly; ly = ry; ry = q; }
+  const ux = sx(13), uy = sy(13), dx = sx(14), dy = sy(14);
+  const mx = (lx + rx) / 2, my = (uy + dy) / 2, w = Math.hypot(rx - lx, ry - ly);
+  const ang = Math.atan2(ry - ly, rx - lx), open = Math.hypot(dx - ux, dy - uy) / Math.max(1, w);
+  const k = face.ok ? 0.5 : 1;
   face.mx += (mx - face.mx) * k; face.my += (my - face.my) * k; face.w += (w - face.w) * k;
   let da = ang - face.ang; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; face.ang += da * k;
   face.open += (open - face.open) * k;
-  face.inner = INNER.map(P);
-  face.ok = true;
-  face.vx = (lm[61].x + lm[291].x) / 2; face.vy = (lm[13].y + lm[14].y) / 2; face.vw = Math.hypot(lm[291].x - lm[61].x, (lm[291].y - lm[61].y) * vh / vw);
+  for (let i = 0; i < INNER.length; i++){ const j = INNER[i]; face.inner[i * 2] += (sx(j) - face.inner[i * 2]) * k; face.inner[i * 2 + 1] += (sy(j) - face.inner[i * 2 + 1]) * k; }
+  // head movement in mouth-widths per second (used to discount whole-head motion in brushing detection)
+  const nvx = (lm[61].x + lm[291].x) / 2, nvy = (lm[13].y + lm[14].y) / 2, nvw = Math.hypot(lm[291].x - lm[61].x, (lm[291].y - lm[61].y) * vh / vw);
+  if (face.vx != null && face.ok && now - face.lastT < 300){
+    const sp = Math.hypot(nvx - face.vx, (nvy - face.vy) * vh / vw) / Math.max(0.02, nvw) / ((now - face.lastT) / 1000);
+    face.speed += (sp - face.speed) * 0.5;
+  } else face.speed = 0;
+  face.vx = nvx; face.vy = nvy; face.vw = nvw; face.lastT = now;
+  face.ok = true; lastSeen = now;
 }
-function mouth(now){                                   // the mouth frame the game uses this moment
-  if (face.ok && now - lastSeen < 900) return { tracked: true, mx: face.mx, my: face.my, w: Math.max(60, face.w * 1.15), ang: face.ang, open: face.open, inner: face.inner };
+function fakeFaceUpdate(now){                           // test hook: a tracked, open mouth in the middle of the play area
+  const w = Math.min(W, H) * 0.22, t = now / 1000;
+  face.mx = W / 2; face.my = playMid(); face.w = w; face.ang = 0.06 * Math.sin(t * 0.7); face.open = fakeOpen;
+  const c = Math.cos(face.ang), s = Math.sin(face.ang), hw = w * 0.46, hh = w * face.open * 0.5;
+  for (let i = 0; i < INNER.length; i++){
+    const a = Math.PI + (i / INNER.length) * Math.PI * 2, lx = Math.cos(a) * hw, ly = -Math.sin(a) * hh * (Math.sin(a) > 0 ? 0.9 : 1.1);
+    face.inner[i * 2] = face.mx + lx * c - ly * s; face.inner[i * 2 + 1] = face.my + lx * s + ly * c;
+  }
+  const b = frameBox(); face.vx = 1 - (face.mx - b.ox) / b.dw; face.vy = (face.my - b.oy) / b.dh; face.vw = w / b.dw; face.speed = 0;
+  face.ok = true; lastSeen = now;
+}
+const MOUTH_TOP = 36, MOUTH_BOT = 76;                     // room above the mouth area for the status line, below it for the speech bubble
+function playMid(){ const top = hudBottom + MOUTH_TOP, bot = trainTop - MOUTH_BOT; return top + Math.max(120, bot - top) / 2; }
+const M = { tracked: false, mx: 0, my: 0, w: 100, ang: 0, open: 0, inner: null };
+function mouth(now){                                     // the mouth frame the game uses this moment (one shared object, no allocation)
+  if (fake) fakeFaceUpdate(now);
+  if (face.ok && now - lastSeen < 900){
+    M.tracked = true; M.mx = face.mx; M.my = face.my; M.w = Math.max(60, face.w * 1.15); M.ang = face.ang; M.open = face.open; M.inner = face.inner; return M;
+  }
   face.ok = false;
-  const w = Math.min(W, H) * 0.3;
-  return { tracked: false, mx: W / 2, my: H * 0.5, w, ang: 0, open: 0, inner: null };
+  const top = hudBottom + MOUTH_TOP, avail = Math.max(120, trainTop - MOUTH_BOT - top);
+  M.tracked = false; M.w = Math.max(90, Math.min(Math.min(W, H) * 0.34, avail / 2.1, W * 0.5)); M.mx = W / 2; M.my = top + avail / 2; M.ang = 0; M.open = 0; M.inner = null;
+  return M;
 }
 
 /* ---------- brushing detection: movement around the mouth ---------- */
+// Tiny grey frames; counts pixels that changed. Subtracts motion elsewhere in the picture (camera wobble, light changes)
+// and whole-head movement, and learns the camera's own noise level, so a still picture reads as not brushing.
+const MW = 64;
 const mc = document.createElement('canvas'), mctx = mc.getContext('2d', { willReadFrequently: true });
-let prev = null, level = 0, brushing = false, tapBoost = 0;
+let MH = 48, gCur = null, gPrev = null, havePrev = false, motionVT = -1, rawMove = 0, level = 0, brushing = false, tapBoost = 0, noiseFloor = 0.01;
+const dbg = { inE: 0, outE: 0, head: 0, score: 0, floor: 0, raw: 0, level: 0 };
 function motion(m, dt){
-  if (video.readyState < 2){ level = 0; return; }
-  const MW = 96, MH = Math.round(96 * vh / vw);
-  if (mc.width !== MW || mc.height !== MH){ mc.width = MW; mc.height = MH; prev = null; }
-  mctx.drawImage(video, 0, 0, MW, MH);
-  const d = mctx.getImageData(0, 0, MW, MH).data, g = new Uint8Array(MW * MH);
-  for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
-  if (!prev){ prev = g; return; }
-  let cx, cy, cw;                                      // box around the mouth in video units
-  if (m.tracked && face.vx != null){ cx = face.vx; cy = face.vy; cw = face.vw * 1.15; }
-  else { const v = toVideo(m.mx, m.my); cx = v[0]; cy = v[1]; cw = m.w / frameBox().dw; }
-  const x0 = clamp(Math.floor((cx - cw * 1.7) * MW), 0, MW - 1), x1 = clamp(Math.ceil((cx + cw * 1.7) * MW), 0, MW);
-  const yScale = vw / vh, y0 = clamp(Math.floor((cy - cw * 1.1 * yScale) * MH), 0, MH - 1), y1 = clamp(Math.ceil((cy + cw * 1.9 * yScale) * MH), 0, MH);
-  let inC = 0, inN = 0, outC = 0, outN = 0;
-  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++){
-    const j = y * MW + x, moved = Math.abs(g[j] - prev[j]) > 24 ? 1 : 0;
-    if (x >= x0 && x < x1 && y >= y0 && y < y1){ inC += moved; inN++; } else { outC += moved; outN++; }
+  if (video.readyState >= 2 && video.currentTime !== motionVT){
+    motionVT = video.currentTime;
+    const mh = Math.max(8, Math.round(MW * vh / vw));
+    if (mc.width !== MW || mc.height !== mh || !gCur){ mc.width = MW; mc.height = mh; MH = mh; gCur = new Uint8Array(MW * MH); gPrev = new Uint8Array(MW * MH); havePrev = false; }
+    mctx.drawImage(video, 0, 0, MW, MH);
+    const d = mctx.getImageData(0, 0, MW, MH).data, g = gCur, n = MW * MH;
+    for (let i = 0, j = 0; j < n; i += 4, j++) g[j] = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+    if (havePrev){
+      let cx, cy, cw;                                    // box around the mouth in (unmirrored) video units
+      if (m.tracked && face.vx != null){ cx = face.vx; cy = face.vy; cw = face.vw * 1.15; }
+      else { const b = frameBox(); cx = 1 - (m.mx - b.ox) / b.dw; cy = (m.my - b.oy) / b.dh; cw = m.w / b.dw; }
+      const yScale = vw / vh;
+      const x0 = clamp(Math.floor((cx - cw * 1.7) * MW), 0, MW - 1), x1 = clamp(Math.ceil((cx + cw * 1.7) * MW), x0 + 1, MW);
+      const y0 = clamp(Math.floor((cy - cw * 1.1 * yScale) * MH), 0, MH - 1), y1 = clamp(Math.ceil((cy + cw * 1.9 * yScale) * MH), y0 + 1, MH);
+      let inC = 0, outC = 0;
+      for (let y = 0; y < MH; y++){
+        const row = y * MW, inRow = y >= y0 && y < y1;
+        for (let x = 0; x < MW; x++){
+          const j = row + x, df = g[j] - gPrev[j];
+          if (df > 22 || df < -22){ if (inRow && x >= x0 && x < x1) inC++; else outC++; }
+        }
+      }
+      const inN = (x1 - x0) * (y1 - y0), outN = n - inN;
+      const inE = inC / inN, outE = outN > 0 ? outC / outN : 0;
+      const headPen = m.tracked ? 0.04 * clamp(face.speed - 0.6, 0, 4) : 0;
+      const score = inE - 0.5 * outE - headPen;
+      const fdt = 1 / 30;                                // the floor follows quiet moments fast and busy ones very slowly
+      if (score < noiseFloor) noiseFloor += (score - noiseFloor) * 0.05; else noiseFloor += (score - noiseFloor) * fdt * 0.03;
+      noiseFloor = clamp(noiseFloor, 0, 0.06);
+      rawMove = score - noiseFloor > 0.025 ? 1 : 0;
+      dbg.inE = +inE.toFixed(3); dbg.outE = +outE.toFixed(3); dbg.head = +face.speed.toFixed(2); dbg.score = +score.toFixed(3); dbg.floor = +noiseFloor.toFixed(3);
+    }
+    gCur = gPrev; gPrev = g; havePrev = true;
   }
-  prev = g;
-  const inE = inN ? inC / inN : 0, outE = outN ? outC / outN : 0;
-  const raw = inE - 0.5 * outE > 0.03 ? 1 : 0;
-  level += ((raw || tapBoost > 0 ? 1 : 0) - level) * clamp(dt * 6, 0, 1);
+  const on = rawMove || tapBoost > 0 ? 1 : 0;
+  level += (on - level) * clamp(dt * (on ? 7 : 3), 0, 1);  // quick to start, slow to stop: generous for a toddler
   tapBoost = Math.max(0, tapBoost - dt);
-  brushing = level > 0.45;
-  dbg.inE = inE; dbg.outE = outE;
+  brushing = brushing ? level > 0.2 : level > 0.45;
+  dbg.raw = rawMove; dbg.level = +level.toFixed(2);
 }
-const dbg = {};
 
-/* ---------- sugar bugs ---------- */
-function bugSprite(col){
-  const c = document.createElement('canvas'), S = 128; c.width = c.height = S; const x = c.getContext('2d');
-  x.translate(S / 2, S / 2);
-  for (let i = 0; i < 14; i++){ const a = i / 14 * Math.PI * 2; x.fillStyle = col; x.beginPath(); x.arc(Math.cos(a) * 40, Math.sin(a) * 40, 16, 0, 7); x.fill(); }
-  x.fillStyle = col; x.beginPath(); x.arc(0, 0, 44, 0, 7); x.fill();
-  x.strokeStyle = 'rgba(43,26,63,.55)'; x.lineWidth = 4; x.beginPath(); x.arc(0, 0, 50, 0, 7); x.stroke();
-  x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(-14, -20, 14, 0, 7); x.fill();
-  for (const ex of [-15, 15]){ x.fillStyle = '#fff'; x.beginPath(); x.arc(ex, -6, 12, 0, 7); x.fill(); x.fillStyle = '#2b1a3f'; x.beginPath(); x.arc(ex + 2, -4, 6, 0, 7); x.fill(); }
-  x.strokeStyle = '#2b1a3f'; x.lineWidth = 5; x.lineCap = 'round'; x.beginPath(); x.arc(0, 12, 12, 0.2, Math.PI - 0.2); x.stroke();
+/* ---------- sugar bug sprites: 4 characters x (open, blink, nervous) ---------- */
+function bugSprite(ci, mood){
+  const S = 192, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
+  const col = GEM_COLS[ci], dk = BUG_DARK[ci], lt = BUG_LITE[ci], R = 50;
+  x.translate(S / 2, S / 2 + 6); x.lineCap = 'round'; x.lineJoin = 'round';
+  const ball = (px, py, r, f) => { x.fillStyle = f; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); x.lineWidth = 4; x.strokeStyle = INK; x.stroke(); };
+  // little feet
+  for (const fx of [-22, 22]){ x.fillStyle = dk; x.strokeStyle = INK; x.lineWidth = 4; x.beginPath(); x.ellipse(fx, R + 4, 15, 10, 0, 0, 7); x.fill(); x.stroke(); }
+  // character tops (behind the body)
+  x.strokeStyle = INK; x.lineWidth = 5;
+  if (ci === 0){ for (const s of [-1, 1]){ x.beginPath(); x.moveTo(s * 14, -R + 8); x.quadraticCurveTo(s * 18, -R - 22, s * 30, -R - 30); x.stroke(); ball(s * 30, -R - 30, 9, lt); } }
+  if (ci === 1){ x.beginPath(); x.moveTo(0, -R + 6); x.bezierCurveTo(-4, -R - 30, 26, -R - 34, 18, -R - 18); x.bezierCurveTo(12, -R - 10, 4, -R - 22, 12, -R - 26); x.stroke(); }
+  if (ci === 2){ x.fillStyle = dk; x.lineWidth = 4; for (const [a, h] of [[-0.5, 26], [0, 34], [0.5, 26]]){ x.save(); x.rotate(a); x.beginPath(); x.moveTo(-11, -R + 10); x.lineTo(0, -R - h); x.lineTo(11, -R + 10); x.closePath(); x.fill(); x.stroke(); x.restore(); } }
+  if (ci === 3){ for (const s of [-1, 1]){ x.save(); x.translate(s * 28, -R + 4); x.rotate(s * 0.5); x.fillStyle = lt; x.lineWidth = 4; x.beginPath(); x.ellipse(0, -8, 9, 15, 0, 0, 7); x.fill(); x.stroke(); x.restore(); } }
+  // fuzzy outline: an ink scallop, a dark fur scallop, then the round body
+  const N = 30;
+  x.fillStyle = INK; for (let i = 0; i < N; i++){ const a = i / N * 6.283; x.beginPath(); x.arc(Math.cos(a) * (R + 1), Math.sin(a) * (R + 1), 12.5, 0, 7); x.fill(); }
+  x.fillStyle = dk; for (let i = 0; i < N; i++){ const a = i / N * 6.283; x.beginPath(); x.arc(Math.cos(a) * (R + 1), Math.sin(a) * (R + 1), 9, 0, 7); x.fill(); }
+  const g = x.createRadialGradient(-16, -22, 4, 0, 0, R + 6); g.addColorStop(0, lt); g.addColorStop(0.5, col); g.addColorStop(1, dk);
+  x.fillStyle = g; x.beginPath(); x.arc(0, 0, R, 0, 7); x.fill();
+  // fur flicks
+  x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 2.5;
+  for (let i = 0; i < 16; i++){ const a = i / 16 * 6.283 + 0.2, r0 = R - 12 - (i % 3) * 5; x.beginPath(); x.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); x.lineTo(Math.cos(a + 0.12) * (r0 + 8), Math.sin(a + 0.12) * (r0 + 8)); x.stroke(); }
+  if (ci === 1){ // a bow
+    x.save(); x.translate(26, -R + 10); x.rotate(0.35); x.fillStyle = '#fff'; x.strokeStyle = INK; x.lineWidth = 3.5;
+    for (const s of [-1, 1]){ x.beginPath(); x.moveTo(0, 0); x.lineTo(s * 17, -10); x.lineTo(s * 17, 10); x.closePath(); x.fill(); x.stroke(); }
+    ball(0, 0, 5, lt); x.restore();
+  }
+  // cheeks
+  x.fillStyle = 'rgba(255,110,150,.45)'; for (const s of [-1, 1]){ x.beginPath(); x.ellipse(s * 30, 14, 9, 6, 0, 0, 7); x.fill(); }
+  // eyes
+  const eyes = ci === 2 ? [[0, -8, 1.35]] : [[-16, -8, 1], [16, -8, 1]];
+  for (const [ex, ey, k] of eyes){
+    if (mood === 1){ x.strokeStyle = INK; x.lineWidth = 4.5; x.beginPath(); x.arc(ex, ey - 2, 9 * k, 0.15 * Math.PI, 0.85 * Math.PI); x.stroke(); continue; }
+    const big = mood === 2 ? 1.12 : 1;
+    x.fillStyle = '#fff'; x.strokeStyle = INK; x.lineWidth = 3.5; x.beginPath(); x.ellipse(ex, ey, 12 * k * big, 14 * k * big, 0, 0, 7); x.fill(); x.stroke();
+    if (mood === 2){ x.fillStyle = INK; x.beginPath(); x.arc(ex, ey + 1, 4.5 * k, 0, 7); x.fill(); }
+    else { x.fillStyle = INK; x.beginPath(); x.arc(ex + 2 * k, ey + 3 * k, 7 * k, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(ex - 0.5 * k, ey - 0.5 * k, 2.8 * k, 0, 7); x.fill(); }
+    if (ci === 1 && mood !== 2){ x.strokeStyle = INK; x.lineWidth = 2.5; for (const a of [-2.3, -1.9, -1.5]){ x.beginPath(); x.moveTo(ex + Math.cos(a) * 13, ey + Math.sin(a) * 15); x.lineTo(ex + Math.cos(a) * 18, ey + Math.sin(a) * 20); x.stroke(); } }
+  }
+  // mouth
+  x.strokeStyle = INK; x.lineWidth = 4.5;
+  if (mood === 2){
+    x.beginPath(); x.moveTo(-12, 22); for (let i = 1; i <= 6; i++) x.lineTo(-12 + i * 4, 22 + (i % 2 ? -3 : 3)); x.stroke();            // wobbly worried mouth
+    x.lineWidth = 3.5; for (const s of [-1, 1]){ const ex = eyes.length === 1 ? s * 10 : s * 16; x.beginPath(); x.moveTo(ex - s * 9, -30); x.lineTo(ex + s * 7, -26); x.stroke(); }  // worried brows
+    x.fillStyle = '#bfefff'; x.strokeStyle = '#2f86a8'; x.lineWidth = 2; x.beginPath(); x.moveTo(42, -30); x.quadraticCurveTo(50, -18, 42, -14); x.quadraticCurveTo(34, -18, 42, -30); x.fill(); x.stroke();  // sweat drop
+  } else {
+    x.fillStyle = '#7a1f3d'; x.beginPath(); x.moveTo(-13, 14); x.quadraticCurveTo(0, 34, 13, 14); x.closePath(); x.fill(); x.stroke();
+    x.fillStyle = '#fff'; x.beginPath(); x.moveTo(3, 15); x.lineTo(9, 15); x.lineTo(6, 21); x.closePath(); x.fill();                    // one little tooth
+  }
   return c;
 }
-const sprites = BUG_COLS.map(bugSprite);
-const fuzz = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = 'rgba(214,206,70,1)'; x.fillRect(0, 0, 64, 64);
-  for (let i = 0; i < 70; i++){ x.fillStyle = Math.random() < .5 ? 'rgba(240,226,110,.9)' : 'rgba(170,176,40,.8)'; x.beginPath(); x.arc(Math.random() * 64, Math.random() * 64, 2 + Math.random() * 5, 0, 7); x.fill(); } return c; })();
-let fuzzPat = null;
-const bugs = [];
-function makeBugs(){
-  bugs.length = 0;
-  for (let s = 0; s < SECTIONS; s++){
-    const su = s % 2 ? 1 : -1, sv = s < 2 ? -1 : 1;
-    for (let i = 0; i < BUGS_PER; i++){
-      const phi = 0.3 + i / (BUGS_PER - 1) * 1.2;
-      bugs.push({ s, i, u: su * 0.78 * Math.sin(phi), v: sv * (0.12 + 0.34 * Math.cos(phi)), col: (s + i) % 4, ph: Math.random() * 6, alive: true, pop: 0 });
+const SPR = []; for (let ci = 0; ci < 4; ci++) SPR.push([bugSprite(ci, 0), bugSprite(ci, 1), bugSprite(ci, 2)]);
+const SPR_SCALE = 192 / 124;                              // sprite canvas size / visible bug size
+
+/* foam sprites */
+function foamSprite(kind){
+  const S = 64, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), r = S / 2 - 2;
+  const g = x.createRadialGradient(S / 2 - 6, S / 2 - 8, 2, S / 2, S / 2, r);
+  if (kind === 0){ g.addColorStop(0, '#ffffff'); g.addColorStop(0.7, '#f4fbff'); g.addColorStop(1, '#cfe6f5'); }      // dense foam blob
+  else { g.addColorStop(0, 'rgba(255,255,255,.12)'); g.addColorStop(0.75, 'rgba(255,255,255,.25)'); g.addColorStop(0.92, 'rgba(200,235,255,.85)'); g.addColorStop(1, 'rgba(255,200,240,.6)'); } // see-through bubble
+  x.fillStyle = g; x.beginPath(); x.arc(S / 2, S / 2, r, 0, 7); x.fill();
+  x.fillStyle = 'rgba(255,255,255,.95)'; x.beginPath(); x.ellipse(S / 2 - r * 0.38, S / 2 - r * 0.4, r * 0.22, r * 0.14, -0.6, 0, 7); x.fill();
+  return c;
+}
+const FOAM = foamSprite(0), BUBBLE = foamSprite(1);
+
+/* ---------- plaque coating (tracked, open mouth only) ---------- */
+// A fixed textured layer in mouth space (x: left..right corner, y: upper..lower lip, origin = middle of the opening).
+// Each pixel has an erase rank 0..1 within its quadrant (blotchy noise, rank-normalised), so with progress p exactly
+// a fraction p of that quadrant is scrubbed away, in irregular patches, with a foamy white edge where it is scrubbing.
+const PW = 128, PH = 80;
+const plq = document.createElement('canvas'); plq.width = PW; plq.height = PH; const pctx = plq.getContext('2d');
+const plqImg = pctx.createImageData(PW, PH), plqBase = new Uint8ClampedArray(PW * PH * 4), plqRank = new Float32Array(PW * PH), plqQuad = new Uint8Array(PW * PH);
+const plqDrawn = new Float32Array(SECTIONS).fill(-1);
+(function buildPlaque(){
+  const grid = (gx, gy) => { const a = new Float32Array((gx + 1) * (gy + 1)); for (let i = 0; i < a.length; i++) a[i] = Math.random();
+    return (u, v) => { const x = u * gx, y = v * gy, ix = Math.min(gx - 1, x | 0), iy = Math.min(gy - 1, y | 0), fx = x - ix, fy = y - iy, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), r = gx + 1;
+      const a0 = a[iy * r + ix], a1 = a[iy * r + ix + 1], b0 = a[(iy + 1) * r + ix], b1 = a[(iy + 1) * r + ix + 1];
+      return (a0 + (a1 - a0) * sx) * (1 - sy) + (b0 + (b1 - b0) * sx) * sy; }; };
+  const t1 = grid(10, 6), t2 = grid(24, 15), e1 = grid(6, 4), e2 = grid(14, 9);
+  const lists = [[], [], [], []];
+  for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++){
+    const i = y * PW + x, u = x / PW, v = y / PH, t = 0.6 * t1(u, v) + 0.4 * t2(u, v), gr = Math.random();
+    let r = 238 - 44 * t, g = 214 - 46 * t, b = 118 - 64 * t;                          // creamy yellow, deeper in the clumps
+    if (gr > 0.975){ r -= 30; g -= 36; b -= 22; } else if (gr < 0.02){ r = 252; g = 244; b = 182; }   // speckles
+    plqBase[i * 4] = r; plqBase[i * 4 + 1] = g; plqBase[i * 4 + 2] = b; plqBase[i * 4 + 3] = 255 * (0.72 + 0.26 * t);
+    const q = (y < PH / 2 ? 0 : 2) + (x < PW / 2 ? 0 : 1);                            // same numbering as sections: left = even, top = 0/1
+    plqQuad[i] = q; plqRank[i] = 0.6 * e1(u, v) + 0.34 * e2(u, v) + 0.06 * Math.random(); lists[q].push(i);
+  }
+  for (const L of lists){ L.sort((a, b) => plqRank[a] - plqRank[b]); for (let k = 0; k < L.length; k++) plqRank[L[k]] = k / (L.length - 1); }
+})();
+function renderPlaque(){
+  let changed = false; for (let s = 0; s < SECTIONS; s++) if (Math.abs(prog[s] - plqDrawn[s]) > 0.006) changed = true;
+  if (!changed) return;
+  const d = plqImg.data;
+  for (let i = 0, n = PW * PH; i < n; i++){
+    const p = prog[plqQuad[i]], a = clamp((plqRank[i] - 1.1 * p + 0.1) * 10, 0, 1);    // p=0: all coated; p=1: none
+    const edge = p > 0 && p < 1 ? a * (1 - a) * 4 : 0, j = i * 4;                     // 0..1 in the band being scrubbed
+    d[j] = plqBase[j] + (255 - plqBase[j]) * edge; d[j + 1] = plqBase[j + 1] + (255 - plqBase[j + 1]) * edge; d[j + 2] = plqBase[j + 2] + (255 - plqBase[j + 2]) * edge;
+    d[j + 3] = plqBase[j + 3] * Math.max(a, edge * 0.9);
+  }
+  pctx.putImageData(plqImg, 0, 0);
+  for (let s = 0; s < SECTIONS; s++) plqDrawn[s] = prog[s];
+}
+let coatA = 0;
+function drawPlaque(m, t, dt){
+  const show = m.tracked && m.inner && m.open > 0.12;
+  coatA = clamp(coatA + (show ? dt * 5 : -dt * 6), 0, 1);
+  if (!show || coatA <= 0) return;
+  const c = Math.cos(m.ang), s = Math.sin(m.ang), P = m.inner, n = P.length / 2;
+  let hw = 6, hh = 4;                                     // half size of the opening in mouth space, symmetric about the centre
+  for (let k = 0; k < n; k++){ const dx = P[k * 2] - m.mx, dy = P[k * 2 + 1] - m.my, lx = dx * c + dy * s, ly = -dx * s + dy * c;
+    if (Math.abs(lx) > hw) hw = Math.abs(lx); if (Math.abs(ly) > hh) hh = Math.abs(ly); }
+  hw += 3; hh += 3;
+  renderPlaque();
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(P[0], P[1]); for (let k = 1; k < n; k++) ctx.lineTo(P[k * 2], P[k * 2 + 1]); ctx.closePath(); ctx.clip();
+  ctx.translate(m.mx, m.my); ctx.rotate(m.ang);
+  ctx.globalAlpha = coatA; ctx.drawImage(plq, -hw, -hh, hw * 2, hh * 2);
+  for (let q = 0; q < SECTIONS; q++){                    // clean, shiny teeth where a section is done
+    if (prog[q] < 1) continue;
+    const qx = (q % 2 ? 1 : -1) * hw * 0.5, qy = (q < 2 ? -1 : 1) * hh * 0.5;
+    ctx.globalAlpha = coatA * (0.22 + 0.1 * Math.sin(t * 3 + q));
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(qx, qy, hw * 0.32, hh * 0.22, 0, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+  ctx.save(); ctx.translate(m.mx, m.my); ctx.rotate(m.ang); ctx.fillStyle = '#ffffff';
+  for (let q = 0; q < SECTIONS; q++){
+    if (prog[q] < 1) continue;
+    for (let k = 0; k < 2; k++){
+      const ph = t * 2.2 + q * 1.7 + k * 3.1, tw = Math.max(0, Math.sin(ph));
+      if (tw <= 0.05) continue;
+      ctx.globalAlpha = coatA * tw;
+      sparkle4((q % 2 ? 1 : -1) * hw * (0.3 + 0.4 * k), (q < 2 ? -1 : 1) * hh * (0.75 - 0.3 * k), Math.max(6, hw * 0.12) * tw);
     }
   }
+  ctx.restore(); ctx.globalAlpha = 1;
 }
-const parts = [];                                        // bubbles and sparkles, in screen pixels
-function sparkle(x, y, n, col){ for (let i = 0; i < n; i++){ const a = Math.random() * 6.28, v = 80 + Math.random() * 220; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: 0.7 + Math.random() * 0.4, r: 4 + Math.random() * 6, col, kind: 'spark' }); } }
-function bubble(m){ const a = Math.random() * 6.28, r = m.w * (0.35 + Math.random() * 0.45); parts.push({ x: m.mx + Math.cos(a) * r, y: m.my + Math.sin(a) * r * 0.6, vx: (Math.random() - .5) * 40, vy: -30 - Math.random() * 50, life: 1 + Math.random() * 0.8, r: m.w * (0.04 + Math.random() * 0.06), kind: 'bubble' }); }
+function sparkle4(x, y, r){ ctx.beginPath(); ctx.moveTo(x, y - r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.quadraticCurveTo(x, y, x, y + r); ctx.quadraticCurveTo(x, y, x - r, y); ctx.quadraticCurveTo(x, y, x, y - r); ctx.fill(); }
+
+/* ---------- bugs ---------- */
+const bugs = [];
+for (let s = 0; s < SECTIONS; s++) for (let i = 0; i < BUGS_PER; i++) bugs.push({ s, i, u: 0, v: 0, col: (s + i) % 4, ph: 0, blink: 0, st: 0, sq: 0, x: 0, y: 0 });
+function makeBugs(){
+  for (const b of bugs){
+    const su = b.s % 2 ? 1 : -1, sv = b.s < 2 ? -1 : 1, phi = 0.3 + b.i / (BUGS_PER - 1) * 1.2;
+    b.u = su * 0.8 * Math.sin(phi); b.v = sv * (0.12 + 0.34 * Math.cos(phi)); b.ph = Math.random() * 6.28; b.blink = 2 + Math.random() * 3; b.st = 0; b.sq = 0;
+  }
+}
+makeBugs();
+
+/* particles: fixed pool, no allocation per frame. kinds: 0 bubble, 1 star, 2 ring, 3 gem (no-train fallback), 4 dot */
+const POOL = []; let poolI = 0;
+for (let i = 0; i < 240; i++) POOL.push({ on: false, k: 0, x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, r: 0, c: 0, sx: 0, sy: 0, tx: 0, ty: 0, rot: 0 });
+function spawn(k, x, y, life){
+  for (let n = 0; n < POOL.length; n++){ const p = POOL[poolI]; poolI = (poolI + 1) % POOL.length; if (!p.on){ p.on = true; p.k = k; p.x = x; p.y = y; p.vx = 0; p.vy = 0; p.life = p.max = life; p.rot = Math.random() * 6; return p; } }
+  return null;
+}
+function burst(x, y, ci, scale){
+  for (let i = 0; i < 16; i++){ const a = i / 16 * 6.283 + Math.random() * 0.3, v = (110 + Math.random() * 200) * scale, p = spawn(i % 3 ? 1 : 4, x, y, 0.6 + Math.random() * 0.4);
+    if (!p) return; p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v - 70; p.r = (i % 3 ? 5 + Math.random() * 6 : 3 + Math.random() * 3) * scale; p.c = i % 4 === 0 ? -1 : ci; }
+  const r = spawn(2, x, y, 0.4); if (r){ r.r = 26 * scale; r.c = ci; }
+}
+function bubble(m, active){
+  const su = active % 2 ? 1 : -1, sv = active < 2 ? -1 : 1, c = Math.cos(m.ang), s = Math.sin(m.ang);
+  const lx = su * m.w * (0.15 + Math.random() * 0.45), ly = sv * m.w * (0.12 + Math.random() * 0.25);
+  const p = spawn(0, m.mx + lx * c - ly * s, m.my + lx * s + ly * c, 1 + Math.random() * 0.9); if (!p) return;
+  p.vx = (Math.random() - 0.5) * 50 + su * 20; p.vy = -25 - Math.random() * 55; p.r = m.w * (0.035 + Math.random() * 0.07);
+}
+let slotPos = [[0, 0], [0, 0], [0, 0], [0, 0]];
+function gemFallback(x, y, ci){                          // no train: the gem flies to the tooth at the top instead
+  const el = $('slot' + sec), r = el ? el.getBoundingClientRect() : null, p = spawn(3, x, y, 0.85); if (!p) return;
+  p.sx = x; p.sy = y; p.tx = r ? r.left + r.width / 2 : W / 2; p.ty = r ? r.top + r.height / 2 : 40; p.c = ci; p.r = 14;
+}
+function drawGem(x, y, r, ci){
+  ctx.fillStyle = GEM_COLS[ci]; ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(x - r, y - r * 0.3); ctx.lineTo(x - r * 0.5, y - r); ctx.lineTo(x + r * 0.5, y - r); ctx.lineTo(x + r, y - r * 0.3); ctx.lineTo(x, y + r); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.moveTo(x - r * 0.5, y - r); ctx.lineTo(x, y - r * 0.3); ctx.lineTo(x - r, y - r * 0.3); ctx.closePath(); ctx.fill();
+}
+function star(x, y, r){ ctx.beginPath(); for (let i = 0; i < 10; i++){ const a = i / 10 * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); }
+function drawParts(dt){
+  for (let i = 0; i < POOL.length; i++){
+    const p = POOL[i]; if (!p.on) continue;
+    p.life -= dt; if (p.life <= 0){ p.on = false; continue; }
+    const k = 1 - p.life / p.max;
+    if (p.k === 0){ p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.98; ctx.globalAlpha = Math.min(1, p.life * 1.5, k * 6); const r = p.r * (0.6 + 0.4 * Math.min(1, k * 4)); ctx.drawImage(BUBBLE, p.x - r, p.y - r, r * 2, r * 2); }
+    else if (p.k === 1 || p.k === 4){ p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 320 * dt; p.vx *= 0.97; ctx.globalAlpha = Math.min(1, p.life * 2); ctx.fillStyle = p.c < 0 ? '#ffffff' : GEM_COLS[p.c];
+      if (p.k === 1) star(p.x, p.y, p.r); else { ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); } }
+    else if (p.k === 2){ ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#fff'; ctx.lineWidth = 6 * (1 - k) + 1; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (0.4 + k * 1.6), 0, 7); ctx.stroke(); }
+    else if (p.k === 3){ const e = k * k * (3 - 2 * k), x = p.sx + (p.tx - p.sx) * e, y = p.sy + (p.ty - p.sy) * e - Math.sin(k * Math.PI) * 80; ctx.globalAlpha = 1; drawGem(x, y, p.r * (1 - 0.4 * k), p.c); }
+  }
+  ctx.globalAlpha = 1;
+}
 
 /* ---------- game state ---------- */
-let state = 'title', stateT = 0, sec = 0, prog = new Array(SECTIONS).fill(0), idleT = 0, nudgeT = 0;
+let state = 'title', stateT = 0, sec = 0, idleT = 0, nudgeT = 0, nudgeI = 0, paused = false, closedT = 0, openWideT = 0, popCount = 0, foamAmt = 0;
+const prog = new Array(SECTIONS).fill(0);
+const timers = [];
+function later(ms, fn){ timers.push(setTimeout(fn, ms)); }
+function clearLater(){ while (timers.length) clearTimeout(timers.pop()); }
 function startGame(){
-  initAudio(); speak("Let's brush away the sugar bugs!", true);
-  $('cover').hidden = true; $('hud').hidden = false;
-  makeBugs(); prog.fill(0); sec = 0; idleT = 0; nudgeT = 0; state = 'play'; stateT = 0;
-  setTimeout(() => { if (state === 'play' && sec === 0) say(PROMPTS[0]); }, 2400);
-  buildTeeth(); dinosHome();
+  initAudio(); clearLater();
+  $('cover').hidden = true; $('card').hidden = false; $('endcard').hidden = true; $('cover').classList.remove('dim'); $('hud').hidden = false; $('status').hidden = true;
+  makeBugs(); prog.fill(0); sec = 0; idleT = 0; nudgeT = 0; closedT = 0; openWideT = 6; popCount = 0; paused = false; state = 'play'; stateT = 0; level = 0; brushing = false;
+  layout(); updateTeeth(true);
+  speak("Let's turn the sugar bugs into gems!", true);
+  later(2600, () => { if (state === 'play' && sec === 0) say(PROMPTS[0]); });
+  tcall('start'); sfx.toot(2, 0.1);
 }
 function sectionDone(){
-  const s = ORDER[sec];
-  sfx.cheer(); cheer(sec + 1 < SECTIONS ? sec + 1 : -1);
+  const done = sec;
+  tcall('sectionDone', done, SECTIONS);
   sec++;
   if (sec >= SECTIONS){ finish(); return; }
-  setTimeout(() => { if (state === 'play') say(PROMPTS[sec]); }, 900);
+  sfx.section(); say(ARRIVE[done] || 'Yay!');
+  later(2800, () => { if (state === 'play' && sec === done + 1) say(PROMPTS[sec]); });
 }
 function finish(){
-  state = 'done'; stateT = 0; $('status').hidden = true; sfx.win(); confetti(); speak('Wow! Sparkly clean teeth!', true); say('Sparkly clean teeth!');
+  state = 'done'; stateT = 0; $('status').hidden = true; $('left').textContent = '';
+  tcall('finish'); sfx.win(); confetti(); say('All aboard! Sparkly clean teeth!'); updateTeeth(true);
   const n = store.get('sb_count', 0) + 1; store.set('sb_count', n);
-  allDance();
-  setTimeout(() => {
+  const hist = store.get('sb_hist', []); const h = Array.isArray(hist) ? hist : []; h.push(Date.now()); while (h.length > 30) h.shift(); store.set('sb_hist', h);
+  later(5500, () => {
     if (state !== 'done') return;
-    $('card').innerHTML = '<h2>Sparkly clean teeth!</h2><p>All the sugar bugs are gone. Teeth brushed ' + n + (n === 1 ? ' time' : ' times') + ' so far.</p><div class="btns"><button class="big" id="again" type="button">Brush again</button></div>';
-    $('again').onclick = () => location.reload();
-    $('cover').hidden = false; $('cover').style.background = 'rgba(43,26,63,.55)';
-  }, 6000);
+    $('endtext').textContent = 'All the sugar bugs turned into gems for the train. Teeth brushed ' + n + (n === 1 ? ' time' : ' times') + ' so far.';
+    renderStamps($('stamps1'), true);
+    const st = streak(); $('streak').textContent = st >= 2 ? st + ' days in a row!' : ''; $('streak').hidden = st < 2;
+    $('card').hidden = true; $('endcard').hidden = false; $('cover').classList.add('dim'); $('cover').hidden = false;
+  });
 }
 let sayTimer = 0;
-function say(t, speakIt = true){ $('say').textContent = t; $('say').classList.remove('quiet'); clearTimeout(sayTimer); sayTimer = setTimeout(() => $('say').classList.add('quiet'), 3800); if (speakIt) speak(t); }
+function say(t, speakIt = true){ const el = $('say'); el.textContent = t; el.classList.remove('quiet'); clearTimeout(sayTimer); sayTimer = setTimeout(() => el.classList.add('quiet'), 3600); if (speakIt) speak(t, true); }
+
+/* ---------- stickers: last 7 brushes as dinosaur stamps ---------- */
+const DINO_SVG = c => '<svg viewBox="0 0 48 48" aria-hidden="true"><g fill="' + c + '" stroke="#2b1a3f" stroke-width="2.2" stroke-linejoin="round">'
+  + '<path d="M5 33c5-1 9-6 14-7l3 9c-6 1-11 0-17-2z"/><rect x="16" y="34" width="5" height="9" rx="2.5"/><rect x="27" y="34" width="5" height="9" rx="2.5"/>'
+  + '<path d="M14 31c0-8 7-12 15-11 3-5 4-11 9-12 5 0 7 4 6 8-1 3-5 4-7 4-1 4-1 9-3 13-3 5-9 6-14 5-4-1-6-3-6-7z"/></g>'
+  + '<circle cx="39" cy="12" r="1.8" fill="#2b1a3f"/><path d="M21 22l2-4 2 3 2-4 2 4" fill="none" stroke="#2b1a3f" stroke-width="2" stroke-linejoin="round"/></svg>';
+function renderStamps(el, fresh){
+  const h = store.get('sb_hist', []), list = Array.isArray(h) ? h.slice(-7) : [], total = store.get('sb_count', 0);
+  if (!list.length){ el.innerHTML = ''; el.hidden = true; return; }
+  el.hidden = false; let html = '';
+  for (let i = 0; i < 7; i++){
+    const ts = list[i];
+    if (ts == null){ html += '<div class="stamp"><i></i><span>&nbsp;</span></div>'; continue; }
+    const idx = Math.max(0, total - list.length + i), day = new Date(ts).toLocaleDateString(undefined, { weekday: 'short' });
+    html += '<div class="stamp on' + (fresh && i === list.length - 1 ? ' new' : '') + '"><i>' + DINO_SVG(DINO_COLS[idx % 4]) + '</i><span>' + day + '</span></div>';
+  }
+  el.innerHTML = html;
+}
+function streak(){
+  const h = store.get('sb_hist', []); if (!Array.isArray(h) || !h.length) return 0;
+  const days = new Set(h.map(ts => new Date(ts).toDateString())); let n = 0; const d = new Date();
+  while (days.has(d.toDateString())){ n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
 
 /* ---------- voice and sound ---------- */
-let muted = false, AC = null, master = null, musicGain = null;
+let AC = null, master = null, musicGain = null, noiseBuf = null, lastSpeak = -1e9;
 function speak(t, force){
+  lastSpeak = performance.now();
   if (muted || !('speechSynthesis' in window)) return;
   try { if (force) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.rate = 0.95; u.pitch = 1.25; u.volume = 1; speechSynthesis.speak(u); } catch (e) {}
 }
@@ -287,22 +601,45 @@ function initAudio(){
   try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(AC.destination);
     musicGain = AC.createGain(); musicGain.gain.value = 0; musicGain.connect(master); } catch (e) { AC = null; }
 }
-function tone(f, dur, type = 'triangle', vol = 0.2, when = 0, out = null){
-  if (!AC) return; const t0 = AC.currentTime + when, o = AC.createOscillator(), g = AC.createGain();
-  o.type = type; o.frequency.setValueAtTime(f, t0); g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+function tone(f, dur, type = 'triangle', vol = 0.2, when = 0, out = null, f2 = 0){
+  if (!AC || muted) return; const t0 = AC.currentTime + when, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur * 0.7);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   o.connect(g); g.connect(out || master); o.start(t0); o.stop(t0 + dur + 0.05);
 }
+function chuff(when, vol){                               // one "chuff" of a steam train: a burst of filtered noise
+  if (!AC || muted) return;
+  if (!noiseBuf){ noiseBuf = AC.createBuffer(1, Math.round(AC.sampleRate * 0.3), AC.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const t0 = AC.currentTime + when, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = 520 + Math.random() * 160; f.Q.value = 0.8;
+  g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.15);
+  s.connect(f); f.connect(g); g.connect(master); s.start(t0); s.stop(t0 + 0.2);
+}
+function whistle(when, dur){                             // a toy train whistle: a bright chord with a little wobble
+  if (!AC || muted) return;
+  const t0 = AC.currentTime + when, g = AC.createGain(), lp = AC.createBiquadFilter(), lfo = AC.createOscillator(), lg = AC.createGain();
+  lp.type = 'lowpass'; lp.frequency.value = 2600; g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(0.09, t0 + 0.05);
+  g.gain.setValueAtTime(0.09, t0 + dur - 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  lfo.frequency.value = 6; lg.gain.value = 5; lfo.connect(lg); lfo.start(t0); lfo.stop(t0 + dur + 0.05);
+  for (const f of [587, 740, 880]){ const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 0.94, t0); o.frequency.linearRampToValueAtTime(f, t0 + 0.06); lg.connect(o.frequency); o.connect(lp); o.start(t0); o.stop(t0 + dur + 0.05); }
+  lp.connect(g); g.connect(master);
+}
+const GEM_NOTE = [1319, 1568, 1760, 2093];
 const sfx = {
-  pop(){ tone(500 + Math.random() * 300, 0.12, 'sine', 0.25); tone(900, 0.1, 'triangle', 0.15, 0.06); },
-  cheer(){ [523, 659, 784].forEach((f, i) => tone(f, 0.22, 'triangle', 0.22, i * 0.1)); },
-  win(){ [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.3, 'triangle', 0.22, i * 0.14)); },
+  gem(ci){ tone(260, 0.12, 'sine', 0.28, 0, null, 900); tone(GEM_NOTE[ci], 0.25, 'triangle', 0.14, 0.07); tone(GEM_NOTE[ci] * 1.5, 0.2, 'sine', 0.06, 0.12); },
+  squish(){ tone(180, 0.18, 'sine', 0.12, 0, null, 120); },
+  toot(n = 2, when = 0){ for (let i = 0; i < n; i++) whistle(when + i * 0.42, i === n - 1 && n > 2 ? 0.8 : 0.3); },
+  chug(n, when = 0){ for (let i = 0; i < n; i++) chuff(when + i * Math.max(0.1, 0.2 - i * 0.012), i % 2 ? 0.22 : 0.38); },
+  section(){ this.chug(6); this.toot(2, 1.0); [523, 659, 784].forEach((f, i) => tone(f, 0.22, 'triangle', 0.18, 1.9 + i * 0.1)); },
+  win(){ this.chug(10); this.toot(3, 1.3); [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.3, 'triangle', 0.2, 2.6 + i * 0.14)); },
 };
 const TUNE = [392, 440, 523, 440, 587, 523, 440, 392, 330, 392, 440, 523, 659, 587, 523, 440];
 let beat = 0, nextBeat = 0;
-function music(){
+function music(){                                        // music only while brushing
   if (!AC || !musicGain) return;
-  const want = state === 'play' && brushing ? 0.9 : 0;
+  const want = state === 'play' && !paused && brushing && !muted ? 0.9 : 0;
   musicGain.gain.setTargetAtTime(want, AC.currentTime, 0.25);
+  if (want === 0 && musicGain.gain.value < 0.01){ nextBeat = 0; return; }
   if (AC.currentTime > nextBeat - 0.05){
     if (nextBeat < AC.currentTime) nextBeat = AC.currentTime + 0.05;
     const f = TUNE[beat % TUNE.length]; tone(f, 0.22, 'triangle', 0.12, nextBeat - AC.currentTime, musicGain);
@@ -310,146 +647,181 @@ function music(){
     beat++; nextBeat += 0.24;
   }
 }
-$('sound').onclick = () => { muted = !muted; initAudio(); if (master) master.gain.value = muted ? 0 : 0.5; if (muted && 'speechSynthesis' in window) speechSynthesis.cancel(); $('sound').textContent = muted ? 'Sound off' : 'Sound on'; $('sound').setAttribute('aria-pressed', muted); };
-$('stop').onclick = () => location.reload();
 function confetti(){ if (REDUCED) return; const cols = ['#ffc93c', '#5fe0b5', '#39c6d6', '#ff5fa2', '#9b6bd6']; for (let i = 0; i < 60; i++){ const d = document.createElement('div'); d.className = 'conf'; d.style.left = Math.random() * 100 + '%'; d.style.background = cols[i % 5]; d.style.animationDelay = Math.random() * 0.9 + 's'; $('fx').appendChild(d); setTimeout(() => d.remove(), 4000); } }
+
+/* ---------- settings sheet ---------- */
+function showSettings(){
+  $('t1').setAttribute('aria-pressed', totalSecs === 60); $('t2').setAttribute('aria-pressed', totalSecs === 120);
+  $('sOn').setAttribute('aria-pressed', !muted); $('sOff').setAttribute('aria-pressed', muted);
+}
+function setMuted(v){ muted = v; store.set('sb_muted', v); initAudio(); if (master) master.gain.value = muted ? 0 : 0.5; if (muted && 'speechSynthesis' in window) speechSynthesis.cancel(); showSettings(); }
+$('t1').onclick = () => { totalSecs = 60; store.set('sb_secs', 60); showSettings(); };
+$('t2').onclick = () => { totalSecs = 120; store.set('sb_secs', 120); showSettings(); };
+$('sOn').onclick = () => setMuted(false);
+$('sOff').onclick = () => setMuted(true);
+$('gear').onclick = () => { showSettings(); $('endB').hidden = state !== 'play'; $('sheet').hidden = false; paused = true; $('closeB').focus(); };
+$('closeB').onclick = () => { $('sheet').hidden = true; paused = false; };
+$('endB').onclick = () => location.reload();
+$('again').onclick = () => startGame();
+showSettings();
 
 /* ---------- tooth progress ---------- */
 const TOOTH = '<svg viewBox="0 0 30 30" aria-hidden="true"><path d="M8 3c-4 0-6 3-6 7 0 5 2 7 3 11 1 4 2 6 4 6 3 0 2-8 6-8s3 8 6 8c2 0 3-2 4-6 1-4 3-6 3-11 0-4-2-7-6-7-3 0-4 2-7 2S11 3 8 3z"></path></svg>';
-function buildTeeth(){ let h = ''; for (let i = 0; i < SECTIONS; i++) h += '<div class="slot" id="slot' + i + '">' + TOOTH + '</div>'; $('teeth').innerHTML = h; }
-function updateTeeth(){ for (let i = 0; i < SECTIONS; i++){ const el = $('slot' + i); if (!el) continue; el.style.setProperty('--p', Math.round(prog[ORDER[i]] * 100)); el.classList.toggle('active', state === 'play' && i === sec); el.classList.toggle('done', prog[ORDER[i]] >= 1); } }
+(function buildTeeth(){ let h = ''; for (let i = 0; i < SECTIONS; i++) h += '<div class="slot" id="slot' + i + '">' + TOOTH + '</div>'; $('teeth').innerHTML = h; })();
+const slotCache = [-1, -1, -1, -1], slotMode = ['', '', '', ''];
+let leftCache = '';
+function updateTeeth(force){
+  for (let i = 0; i < SECTIONS; i++){
+    const el = $('slot' + i), p = Math.round(prog[ORDER[i]] * 100), mode = p >= 100 ? 'done' : state === 'play' && i === sec ? 'active' : '';
+    if (force || p !== slotCache[i]){ el.style.setProperty('--p', p); slotCache[i] = p; }
+    if (force || mode !== slotMode[i]){ el.classList.toggle('active', mode === 'active'); el.classList.toggle('done', mode === 'done'); slotMode[i] = mode; }
+  }
+  if (state === 'play'){
+    let rem = 0; for (let s = 0; s < SECTIONS; s++) rem += (1 - prog[s]) * totalSecs / SECTIONS;
+    rem = Math.ceil(rem); const txt = Math.floor(rem / 60) + ':' + String(rem % 60).padStart(2, '0') + ' left';
+    if (txt !== leftCache){ $('left').textContent = txt; leftCache = txt; }
+  }
+}
 
 /* ---------- drawing ---------- */
-function drawFrame(now, dt, m){
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  if (video.readyState >= 2){
-    const b = frameBox(); ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(video, W - b.ox - b.dw, b.oy, b.dw, b.dh); ctx.restore();
-  } else { ctx.fillStyle = '#2b1a3f'; ctx.fillRect(0, 0, W, H); }
-  if (state !== 'play' && state !== 'done') return;
-  const t = now / 1000;
-
-  // plaque coating on the teeth when the mouth is open
-  if (m.tracked && m.inner && m.open > 0.12){
-    if (!fuzzPat) fuzzPat = ctx.createPattern(fuzz, 'repeat');
-    ctx.save(); ctx.beginPath(); m.inner.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.clip();
-    ctx.translate(m.mx, m.my); ctx.rotate(m.ang);
-    for (let s = 0; s < SECTIONS; s++){ const left = s % 2 === 0, top = s < 2, a = 1 - prog[s]; if (a <= 0.01) continue;
-      ctx.globalAlpha = 0.62 * a; ctx.fillStyle = fuzzPat; ctx.fillRect(left ? -m.w : 0, top ? -m.w : 0, m.w, m.w); }
+function bugPos(b, m, t){                                // bug position in mouth space (before rotation)
+  b.x = b.u * m.w; b.y = b.v * m.w * (m.tracked ? 1 + m.open * 1.4 : 1);
+}
+function drawBugs(m, t, dt){
+  const active = state === 'play' ? ORDER[sec] : -1, nervous = state === 'play' && !paused && brushing;
+  const base = Math.max(40, m.w * 0.29);
+  ctx.save(); ctx.translate(m.mx, m.my); ctx.rotate(m.ang);
+  for (const b of bugs){
+    if (b.st === 2) continue;
+    bugPos(b, m, t);
+    const isAct = b.s === active, sz = base * (isAct ? 1.1 : 0.9);
+    let x = b.x, y = b.y, sx = 1, sy = 1, rot = Math.sin(t * 2.2 + b.ph) * 0.12, mood = 0;
+    b.blink -= dt; if (b.blink < -0.13) b.blink = 2 + Math.random() * 3.5; if (b.blink < 0) mood = 1;
+    if (b.st === 1){                                     // squish, then pop into a gem
+      b.sq += dt / 0.28; const k = Math.min(1, b.sq);
+      sx = 1 + 0.45 * Math.sin(k * Math.PI * 0.5); sy = 1 - 0.4 * Math.sin(k * Math.PI * 0.5); y += sz * 0.12 * k; mood = 2;
+      if (b.sq >= 1){ b.st = 2; popBug(b, m); continue; }
+    } else if (isAct && nervous){
+      x += Math.sin(t * 38 + b.ph) * sz * 0.04; rot += Math.sin(t * 24 + b.ph) * 0.22; mood = 2;
+      const w = Math.sin(t * 14 + b.ph) * 0.06; sx = 1 + w; sy = 1 - w;
+    } else {
+      y += Math.sin(t * 2.6 + b.ph) * sz * 0.06; const br = Math.sin(t * 2.6 + b.ph + 1.2) * 0.03; sx = 1 + br; sy = 1 - br;
+    }
+    if (!isAct && state === 'play') ctx.globalAlpha = 0.92;
+    ctx.save(); ctx.translate(x, y + sz * 0.45); ctx.rotate(rot); ctx.scale(sx, sy);
+    const d = sz * SPR_SCALE; ctx.drawImage(SPR[b.col][mood], -d / 2, -sz * 0.45 - d / 2, d, d);
     ctx.restore(); ctx.globalAlpha = 1;
   }
-  // guide ring when the face is not being tracked
-  if (!m.tracked && state === 'play'){
+  // bouncing arrow over the side to brush
+  if (state === 'play' && active >= 0){
+    const su = active % 2 ? 1 : -1, sv = active < 2 ? -1 : 1, ax = su * m.w * 0.45, ay = sv * m.w * ((m.tracked ? 0.8 + m.open * 0.7 : 0.8) + Math.sin(t * 5) * 0.05);
+    ctx.save(); ctx.translate(ax, ay); if (sv > 0) ctx.rotate(Math.PI);
+    ctx.fillStyle = '#ffc93c'; ctx.strokeStyle = INK; ctx.lineWidth = 4; const a = Math.max(18, m.w * 0.11);
+    ctx.beginPath(); ctx.moveTo(0, a); ctx.lineTo(-a, -a * 0.15); ctx.lineTo(-a * 0.42, -a * 0.15); ctx.lineTo(-a * 0.42, -a); ctx.lineTo(a * 0.42, -a); ctx.lineTo(a * 0.42, -a * 0.15); ctx.lineTo(a, -a * 0.15); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+  ctx.restore();
+}
+function popBug(b, m){
+  const c = Math.cos(m.ang), s = Math.sin(m.ang), x = m.mx + b.x * c - b.y * s, y = m.my + b.x * s + b.y * c;
+  burst(x, y, b.col, clamp(m.w / 220, 0.6, 1.4)); sfx.gem(b.col);
+  if (train) tcall('gem', x, y, b.col); else gemFallback(x, y, b.col);
+  popCount++;
+  if (popCount === 1 && performance.now() - lastSpeak > 3500) say('A gem for the train!');
+}
+const FOAM_PTS = []; for (let i = 0; i < 11; i++) FOAM_PTS.push([0.08 + Math.random() * 0.5, 0.02 + Math.random() * 0.16, 0.06 + Math.random() * 0.07, Math.random() * 6]);
+function drawFoam(m, t, dt){
+  const active = state === 'play' ? ORDER[sec] : -1;
+  foamAmt = clamp(foamAmt + (state === 'play' && brushing && !paused ? dt * 1.2 : -dt * 0.35), 0, 1);
+  if (foamAmt <= 0.01 || active < 0) return;
+  const su = active % 2 ? 1 : -1, sv = active < 2 ? -1 : 1, lip = m.tracked ? m.open * m.w * 0.5 : m.w * 0.12;
+  ctx.save(); ctx.translate(m.mx, m.my); ctx.rotate(m.ang); ctx.globalAlpha = 0.92 * Math.min(1, foamAmt * 1.5);
+  for (let i = 0; i < FOAM_PTS.length; i++){
+    const f = FOAM_PTS[i], grow = clamp(foamAmt * 1.4 - i * 0.06, 0, 1); if (grow <= 0) continue;
+    const r = m.w * f[2] * grow * (1 + 0.08 * Math.sin(t * 3 + f[3])), x = su * m.w * f[0], y = sv * (lip + m.w * f[1]);
+    ctx.drawImage(FOAM, x - r, y - r, r * 2, r * 2);
+  }
+  ctx.restore(); ctx.globalAlpha = 1;
+}
+const TSPOT = [[0, 0], [0, 0], [0, 0], [0, 0]]; let tsz = 0;
+function titleSpots(){                                   // put the title bugs in the free space beside, or above and below, the card
+  const r = $('card').getBoundingClientRect(); if (!r.width) return;
+  const side = (W - r.width) / 2, top = r.top, bot = trainTop - r.bottom;
+  if (side > 120){ tsz = clamp(Math.min(side * 0.6, H * 0.14), 50, 110);
+    const ys = [r.top + r.height * 0.15, r.top + r.height * 0.2, r.bottom - r.height * 0.15, r.bottom - r.height * 0.2];
+    for (let i = 0; i < 4; i++){ TSPOT[i][0] = i % 2 ? (W + r.right) / 2 : r.left / 2; TSPOT[i][1] = ys[i]; } }
+  else { const gap = Math.min(top - 70, bot); tsz = clamp(gap * 0.7, 0, 90);
+    for (let i = 0; i < 4; i++){ TSPOT[i][0] = W * [0.14, 0.86, 0.2, 0.8][i]; TSPOT[i][1] = i < 2 ? Math.max(top - tsz * 0.55, tsz * 0.6 + 70) : r.bottom + bot * 0.5; } }
+}
+function drawTitleBugs(t){                               // decorative bugs bobbing around the title card
+  if (tsz < 36) return;
+  for (let ci = 0; ci < 4; ci++){
+    const sz = tsz, x = TSPOT[ci][0], y = TSPOT[ci][1] + Math.sin(t * 2 + ci) * 6, blink = ((t + ci * 0.9) % 3.4) < 0.14 ? 1 : 0, d = sz * SPR_SCALE;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 1.5 + ci) * 0.12); ctx.drawImage(SPR[ci][blink], -d / 2, -d / 2, d, d); ctx.restore();
+  }
+}
+function drawFrame(now, dt, m){
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const t = now / 1000;
+  if (video.readyState >= 2 && state !== 'title'){
+    const b = frameBox(); ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(video, W - b.ox - b.dw, b.oy, b.dw, b.dh); ctx.restore();
+  } else { ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, W, H); }
+  if (state === 'title'){ drawTitleBugs(t); return; }
+  drawPlaque(m, t, dt);
+  if (!m.tracked && state === 'play'){                    // guide ring when the face is not being tracked
     ctx.save(); ctx.strokeStyle = 'rgba(255,246,227,.85)'; ctx.lineWidth = 6; ctx.setLineDash([18, 14]); ctx.lineDashOffset = -t * 30;
     ctx.beginPath(); ctx.ellipse(m.mx, m.my, m.w * 0.62, m.w * 0.36, 0, 0, 7); ctx.stroke(); ctx.restore();
   }
-  // sugar bugs
-  const active = state === 'play' ? ORDER[sec] : -1;
-  ctx.save(); ctx.translate(m.mx, m.my); ctx.rotate(m.ang);
-  for (const b of bugs){
-    if (!b.alive && b.pop <= 0) continue;
-    const sz = Math.max(30, m.w * 0.27) * (b.s === active ? 1.15 : 0.95);
-    let x = b.u * m.w, y = b.v * m.w * (m.tracked ? 1 + m.open * 1.4 : 1), sc = 1, rot = Math.sin(t * 3 + b.ph) * 0.15;
-    if (b.s === active && brushing && b.alive){ x += Math.sin(t * 40 + b.ph) * 3; rot += Math.sin(t * 25 + b.ph) * 0.3; }
-    else y += Math.sin(t * 2.5 + b.ph) * 3;
-    if (!b.alive){ b.pop -= dt; const k = 1 - b.pop / 0.35; sc = 1 + k * 0.6; ctx.globalAlpha = Math.max(0, 1 - k); }
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rot - m.ang * 0); ctx.scale(sc, sc); ctx.drawImage(sprites[b.col], -sz / 2, -sz / 2, sz, sz); ctx.restore(); ctx.globalAlpha = 1;
-  }
-  // arrow over the side to brush
-  if (state === 'play'){
-    const su = active % 2 ? 1 : -1, sv = active < 2 ? -1 : 1, ax = su * m.w * 0.5, ay = sv * m.w * (0.72 + Math.sin(t * 5) * 0.06);
-    ctx.save(); ctx.translate(ax, ay); if (sv > 0) ctx.rotate(Math.PI);
-    ctx.fillStyle = '#ffc93c'; ctx.strokeStyle = '#2b1a3f'; ctx.lineWidth = 4; const a = Math.max(18, m.w * 0.12);
-    ctx.beginPath(); ctx.moveTo(0, a); ctx.lineTo(-a, -a * 0.2); ctx.lineTo(-a * 0.4, -a * 0.2); ctx.lineTo(-a * 0.4, -a); ctx.lineTo(a * 0.4, -a); ctx.lineTo(a * 0.4, -a * 0.2); ctx.lineTo(a, -a * 0.2); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
-  }
-  ctx.restore();
-  // bubbles and sparkles
-  for (let i = parts.length - 1; i >= 0; i--){
-    const p = parts[i]; p.life -= dt; if (p.life <= 0){ parts.splice(i, 1); continue; }
-    p.x += p.vx * dt; p.y += p.vy * dt; if (p.kind === 'spark') p.vy += 300 * dt;
-    if (p.kind === 'bubble'){ ctx.globalAlpha = Math.min(1, p.life); ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x - p.r * .35, p.y - p.r * .35, p.r * .25, 0, 7); ctx.fill(); }
-    else { ctx.globalAlpha = Math.min(1, p.life * 1.5); ctx.fillStyle = p.col; star(p.x, p.y, p.r); }
-  }
-  ctx.globalAlpha = 1;
+  drawFoam(m, t, dt);
+  drawBugs(m, t, dt);
+  drawParts(dt);
 }
-function star(x, y, r){ ctx.beginPath(); for (let i = 0; i < 10; i++){ const a = i / 10 * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); }
 
 /* ---------- per-frame game logic ---------- */
 function update(now, dt, m){
-  if (state !== 'play') return;
+  if (state !== 'play' || paused) return;
   stateT += dt;
   const s = ORDER[sec], per = totalSecs / SECTIONS;
   if (brushing){
     idleT = 0;
     prog[s] = Math.min(1, prog[s] + dt / per);
-    if (Math.random() < dt * 14) bubble(m);
+    if (Math.random() < dt * 12) bubble(m, s);
     const want = Math.floor(prog[s] * BUGS_PER + 1e-6);
-    let killed = bugs.filter(b => b.s === s && !b.alive).length;
-    while (killed < want){
-      const b = bugs.find(b => b.s === s && b.alive); if (!b) break;
-      b.alive = false; b.pop = 0.35; killed++; sfx.pop(); dinoHop();
-      const c = Math.cos(m.ang), sn = Math.sin(m.ang), lx = b.u * m.w, ly = b.v * m.w;
-      sparkle(m.mx + lx * c - ly * sn, m.my + lx * sn + ly * c, 12, ['#ffc93c', '#fff', '#5fe0b5'][killed % 3]);
-    }
-    if (prog[s] >= 1) sectionDone();
+    let gone = 0, next = null;
+    for (const b of bugs){ if (b.s !== s) continue; if (b.st) gone++; else if (!next) next = b; }
+    if (gone < want && next){ next.st = 1; next.sq = 0; sfx.squish(); }
+    if (prog[s] >= 1){ for (const b of bugs) if (b.s === s && b.st === 0){ b.st = 1; b.sq = 0; } sectionDone(); }
   } else {
     idleT += dt; nudgeT -= dt;
-    if (idleT > 7 && nudgeT <= 0 && stateT > 4){ say('Keep brushing!'); nudgeT = 12; }
+    if (idleT > 7 && nudgeT <= 0 && stateT > 4 && now - lastSpeak > 4000){ say(NUDGES[nudgeI++ % NUDGES.length]); nudgeT = 12; }
   }
-  updateTeeth();
-  const st = $('status');
-  if (trackState === 'loading') st.textContent = 'Getting ready to find your mouth';
-  else if (!m.tracked) st.textContent = 'Put your mouth in the circle';
-  else st.textContent = '';
-  st.hidden = !st.textContent;
+  // tracked but the mouth stays closed: a gentle "Open wide!" now and then
+  openWideT -= dt;
+  if (m.tracked && m.open < 0.1) closedT += dt; else if (m.open > 0.14 || !m.tracked) closedT = 0;
+  if (closedT > 5 && openWideT <= 0 && now - lastSpeak > 3500){ say('Open wide!'); openWideT = 20; closedT = 0; }
+  updateTeeth(false);
+  const st = $('status'); let txt = '';
+  if (!m.tracked && state === 'play') txt = trackState === 'loading' ? 'Getting ready to find your mouth' : 'Put your mouth in the circle';
+  if (st.textContent !== txt) st.textContent = txt;
+  st.hidden = !txt;
 }
 
-/* ---------- dinosaur cheer squad ---------- */
-const dc = $('dinos');
-const renderer = new THREE.WebGLRenderer({ canvas: dc, alpha: true, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-const scene = new THREE.Scene(), cam3 = new THREE.PerspectiveCamera(30, 1, 0.1, 100); cam3.position.set(0, 1, 22); cam3.lookAt(0, 0, 0);
-scene.add(new THREE.HemisphereLight(0xfff4e0, 0x6b5a8f, 2.2)); const dl = new THREE.DirectionalLight(0xffffff, 1.8); dl.position.set(3, 6, 8); scene.add(dl);
-const DINOS = [{ file: '01_amber_dinosaur', flier: false }, { file: '02_aqua_pterosaur', flier: true }, { file: '03_lime_pterosaur', flier: true }, { file: '04_mint_pterosaur', flier: true }];
-const dinos = [];
-let viewH = 1, viewW = 1;
-function resizeDinos(){ renderer.setSize(W, H, false); cam3.aspect = W / H; cam3.updateProjectionMatrix(); viewH = 2 * 22 * Math.tan(15 * Math.PI / 180); viewW = viewH * cam3.aspect; dinos.forEach(layoutDino); }
-function layoutDino(d){
-  const sz = clamp(viewH * 0.2, 1, 4) / 3.2, gap = Math.min(viewW / 4.6, 3.4);
-  d.scale = sz; d.homeX = -viewW / 2 + gap * 0.62 + d.i * gap; d.homeY = -viewH / 2 + 0.25;
+/* ---------- toy train (train.js), loaded in the background; the game runs without it ---------- */
+let train = null, trainErr = 0, layoutT = 0;
+const trainOpts = { state: 'title', brushing: false, activeSection: 0 };
+function tcall(name, a, b, c){
+  if (!train || typeof train[name] !== 'function') return;
+  try { return train[name](a, b, c); } catch (e) { console.warn('train.' + name, e); }
 }
-async function loadDinos(){
-  const loader = new GLTFLoader();
-  for (let i = 0; i < DINOS.length; i++){
-    const g = await loader.loadAsync('./models/' + DINOS[i].file + '.glb'), root = g.scene, wrap = new THREE.Group(), rig = new THREE.Group();
-    root.rotation.x = -Math.PI / 2; wrap.add(root); wrap.rotation.y = Math.PI; rig.add(wrap); scene.add(rig);
-    const n = {}; for (const k of ['head', 'arm_L', 'arm_R', 'wing_L', 'wing_R', 'tail_segment_01', 'tail_segment_02', 'lower_jaw_or_beak', 'upper_leg_L', 'upper_leg_R']) n[k] = root.getObjectByName(k);
-    const d = { i, rig, n, flier: DINOS[i].flier, out: i === 0 ? 1 : 0, want: 0, cheer: 0, dance: 0, ph: i * 1.3, spin: 0 };
-    layoutDino(d); rig.position.set(d.homeX, d.homeY - 6, 0); dinos.push(d);
-  }
-}
-function dinosHome(){ dinos.forEach((d, i) => { d.want = i === 0 ? 1 : 0; }); }
-function dinoHop(){ if (dinos[0]) dinos[0].cheer = 0.6; }
-function cheer(next){ if (next > 0 && dinos[next]){ dinos[next].want = 1; dinos[next].cheer = 1; } dinos.forEach(d => { if (d.want) d.cheer = Math.max(d.cheer, 0.7); }); }
-function allDance(){ dinos.forEach(d => { d.want = 1; d.dance = 1; }); }
-function rot(o, x, y, z){ if (o) o.rotation.set(x, y, z); }
-function updateDinos(t, dt){
-  for (const d of dinos){
-    d.out += ((state === 'title' ? 0 : d.want) - d.out) * clamp(dt * 3, 0, 1);
-    d.cheer = Math.max(0, d.cheer - dt);
-    const ch = d.cheer > 0 ? Math.sin(Math.PI * (1 - d.cheer)) : 0, dance = d.dance ? 0.5 + 0.5 * Math.sin(t * 7 + d.ph) : 0, hype = Math.max(ch, dance);
-    const bob = Math.abs(Math.sin(t * 3 + d.ph)) * 0.12 * (brushing ? 2.5 : 1);
-    d.rig.position.set(d.homeX, d.homeY + (d.out - 1) * 6 + bob + hype * 1.4, 0);
-    d.rig.scale.setScalar(d.scale);
-    d.spin = d.dance ? d.spin + dt * 2.5 : d.spin * Math.max(0, 1 - dt * 4);
-    d.rig.rotation.set(0, Math.sin(t * 0.8 + d.ph) * 0.35 + d.spin, 0);
-    rot(d.n.head, 0.35 * hype, 0, Math.sin(t * 2 + d.ph) * 0.2);
-    rot(d.n.lower_jaw_or_beak, d.flier ? -0.12 * hype : -0.45 * hype, 0, 0);
-    if (d.flier){ const f = hype * (0.9 + 0.5 * Math.sin(t * 16)) + 0.08 + 0.06 * Math.sin(t * 3 + d.ph); rot(d.n.arm_L, 0, f, 0); rot(d.n.arm_R, 0, -f, 0); rot(d.n.wing_L, 0, f * 0.4, 0); rot(d.n.wing_R, 0, -f * 0.4, 0); }
-    else { rot(d.n.arm_L, hype * 1.6 + Math.sin(t * 4) * 0.2, 0, 0); rot(d.n.arm_R, hype * 1.6 - Math.sin(t * 4) * 0.2, 0, 0); }
-    const wag = Math.sin(t * 6 + d.ph) * (0.2 + 0.3 * hype); rot(d.n.tail_segment_01, 0, 0, wag); rot(d.n.tail_segment_02, 0, 0, wag);
-  }
-  renderer.render(scene, cam3);
-}
+(async () => {
+  try {
+    const mod = await import('./train.js');
+    const tr = await mod.createTrain($('dinos'));
+    if (!tr) return;
+    train = tr; tcall('resize', W, H); layout();
+    if (state === 'play'){ tcall('start'); for (let i = 0; i < sec; i++) tcall('sectionDone', i, SECTIONS); }
+    else if (state === 'done'){ tcall('start'); for (let i = 0; i < SECTIONS; i++) tcall('sectionDone', i, SECTIONS); tcall('finish'); }
+  } catch (e) { console.warn('train did not load', e); }
+})();
 
 /* ---------- start ---------- */
 async function startCamera(){
@@ -465,17 +837,28 @@ $('go').onclick = async () => {
   try { await startCamera(); }
   catch (e) {
     b.disabled = false; b.textContent = 'Try again';
-    const p = document.createElement('p'); p.className = 'fine';
+    const old = $('camerr'); if (old) old.remove();
+    const p = document.createElement('p'); p.className = 'fine'; p.id = 'camerr';
     p.textContent = e && e.name === 'NotAllowedError' ? 'The camera was blocked. On the iPad open Settings, then Safari, then Camera, choose Allow, and reload this page.' : 'No camera was found. This game needs the front camera on the iPad.';
     $('card').appendChild(p); return;
   }
   startGame();
 };
-addEventListener('keydown', e => { if (e.code === 'Space' || e.key === ' '){ e.preventDefault(); if (state === 'title' && !$('go').disabled) $('go').click(); else if (state === 'play') tapBoost = 0.7; } });
+addEventListener('keydown', e => {
+  if (e.code === 'Space' || e.key === ' '){
+    if (!$('sheet').hidden) return;
+    e.preventDefault();
+    if (state === 'title' && !$('go').disabled) $('go').click(); else if (state === 'play') tapBoost = 0.7;
+  } else if (e.key === 'Escape' && !$('sheet').hidden) $('closeB').click();
+});
 view.addEventListener('pointerdown', () => { if (state === 'play') tapBoost = 0.7; });   // a grown-up tap counts as brushing, in case the camera misses it
 
+// title card: little bug pictures and the sticker row
+(function hero(){ let h = ''; for (let i = 0; i < 4; i++) h += '<img alt="" src="' + SPR[i][0].toDataURL() + '">'; $('hero').innerHTML = h; })();
+renderStamps($('stamps0'), false);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => layout()).catch(() => {});
+
 resize();
-loadDinos().catch(e => console.warn('dinosaurs did not load', e));
 loadTracker();
 let last = performance.now();
 function frame(now){
@@ -484,15 +867,26 @@ function frame(now){
   try {
     track(now);
     const m = mouth(now);
-    if (state === 'play') motion(m, dt);
+    if (state === 'play' && !paused) motion(m, dt); else { brushing = false; level = 0; }
     update(now, dt, m);
     drawFrame(now, dt, m);
     music();
-    updateDinos(now / 1000, dt);
   } catch (err) { console.error(err); }
+  if (train){
+    layoutT -= dt; if (layoutT <= 0){ layoutT = 0.5; layout(); }
+    trainOpts.state = state; trainOpts.brushing = brushing; trainOpts.activeSection = Math.min(sec, SECTIONS - 1);
+    try { train.update(now / 1000, dt, trainOpts); trainErr = 0; }
+    catch (e){ if (++trainErr === 1) console.warn('train.update', e); if (trainErr > 60){ console.warn('train switched off'); train = null; } }
+  }
 }
 requestAnimationFrame(frame);
-window.__brush = { get state(){ return state; }, get sec(){ return sec; }, prog, dbg, get track(){ return trackState; }, get brushing(){ return brushing; }, push(s){ tapBoost = s; } };
+window.__brush = {
+  get state(){ return state; }, get sec(){ return sec; }, prog, dbg, get track(){ return trackState; }, get brushing(){ return brushing; },
+  get train(){ return !!train; }, get paused(){ return paused; },
+  push(s){ tapBoost = s; },
+  fakeFace(on, open){ fake = !!on; fakeOpen = open == null ? 0.42 : open; if (!fake){ face.ok = false; lastSeen = -1e9; } },
+  setProg(s, p){ prog[s] = p; },
+};
 </script>
 </body>
 </html>
