@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sugar Bugs">
+<meta name="theme-color" content="#2b1a3f">
+<title>Sugar Bug Brush</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: the camera fills the screen like a mirror; sugar bugs sit on his mouth; tooth progress along the top; dinosaur cheer squad along the bottom. */
+:root{
+  color-scheme: dark;
+  --ink:#2b1a3f;
+  --plum:#5a2d8c;
+  --sun:#ffc93c;
+  --mint:#5fe0b5;
+  --cream:#fff6e3;
+  --bug:#c9d83c;
+  --font-display:"Baloo 2","Trebuchet MS",system-ui,sans-serif;
+  --font-body:"Nunito","Segoe UI",system-ui,sans-serif;
+  --shadow:0 4px 0 rgba(43,26,63,.4);
+}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html,body{height:100%;background:var(--ink);color:var(--ink);font-family:var(--font-body);font-weight:600;overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
+#view,#dinos{position:fixed;inset:0;width:100%;height:100%;display:block}
+#dinos{pointer-events:none}
+#hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;
+  padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+button{font-family:var(--font-display);cursor:pointer;border:3px solid var(--ink);color:var(--ink);pointer-events:auto}
+button:focus-visible{outline:4px solid #fff;outline-offset:3px}
+
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.teeth{display:flex;gap:10px;background:rgba(255,246,227,.92);border:3px solid var(--ink);border-radius:24px;padding:8px 12px;box-shadow:var(--shadow)}
+.slot{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;border:3px solid var(--ink);
+  background:conic-gradient(var(--mint) calc(var(--p,0) * 1%), #e8dcc4 0)}
+.slot svg{width:30px;height:30px}
+.slot svg path{fill:#fff;stroke:var(--ink);stroke-width:2.2;stroke-linejoin:round}
+.slot.active{transform:scale(1.15);box-shadow:0 0 0 5px var(--sun)}
+.slot.done svg path{fill:var(--sun)}
+.side{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.small{background:rgba(255,246,227,.92);border-radius:16px;padding:6px 12px;font-size:14px;font-weight:800;min-height:44px;box-shadow:var(--shadow)}
+
+.middle{flex:1;display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:14px}
+#say{background:rgba(43,26,63,.82);color:#fff;font-family:var(--font-display);font-weight:800;font-size:clamp(22px,4vw,38px);
+  border-radius:20px;padding:6px 20px;text-align:center;max-width:90%;text-wrap:balance;transition:opacity .3s}
+#say.quiet{opacity:0}
+#status{background:rgba(43,26,63,.7);color:#fff;border-radius:14px;padding:4px 12px;font-size:13px;margin-bottom:4px}
+
+#cover{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 50% 30%,#7a45b8,#2b1a3f 70%);z-index:5}
+.card{background:var(--cream);border:4px solid var(--ink);border-radius:28px;box-shadow:0 8px 0 var(--ink);padding:22px 24px 24px;width:100%;max-width:480px;display:flex;flex-direction:column;gap:12px}
+.card h1,.card h2{font-family:var(--font-display);font-weight:800;line-height:1;text-wrap:balance}
+.card h1{font-size:46px;color:var(--plum)}
+.card h2{font-size:38px;color:var(--plum)}
+.card p{font-size:17px;line-height:1.4;max-width:42ch}
+.card .fine{font-size:14px;opacity:.8}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
+.big{flex:1;background:var(--sun);border-radius:20px;padding:12px 20px;font-size:28px;font-weight:800;min-height:64px;box-shadow:0 6px 0 var(--ink)}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 var(--ink)}
+.big:disabled{opacity:.6}
+.seg{display:flex;gap:8px;align-items:center;font-size:15px;font-weight:800}
+.seg button{background:#fff;border-radius:14px;padding:6px 14px;font-size:17px;min-height:44px}
+.seg button[aria-pressed="true"]{background:var(--mint)}
+.stars{font-family:var(--font-display);font-weight:800;font-size:20px;color:var(--plum)}
+
+#fx{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:4}
+.conf{position:absolute;top:-20px;width:12px;height:18px;border-radius:3px;animation:fall 2.8s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+@media (prefers-reduced-motion:reduce){.conf{display:none}}
+@media (max-width:520px){.slot{width:44px;height:44px}.slot svg{width:24px;height:24px}.teeth{gap:6px;padding:6px 8px}.card h1{font-size:38px}}
+</style>
+</head>
+<body>
+<video id="cam" playsinline muted autoplay></video>
+<canvas id="view"></canvas>
+<canvas id="dinos"></canvas>
+<div id="hud" hidden>
+  <div class="top">
+    <div class="teeth" id="teeth" aria-label="Brushing progress"></div>
+    <div class="side">
+      <button class="small" id="sound" type="button" aria-pressed="false">Sound on</button>
+      <button class="small" id="stop" type="button">Stop</button>
+    </div>
+  </div>
+  <div class="middle"><div id="status"></div><div id="say" class="quiet"></div></div>
+</div>
+<div id="cover">
+  <div class="card" id="card">
+    <h1>Sugar Bug Brush</h1>
+    <p>Sugar bugs are hiding on your teeth. Brush them away and the dinosaurs will come and dance.</p>
+    <div class="seg" role="group" aria-label="Brushing time"><span>Brushing time</span>
+      <button type="button" id="t1" aria-pressed="false">1 min</button>
+      <button type="button" id="t2" aria-pressed="true">2 min</button>
+    </div>
+    <div class="btns"><button class="big" id="go" type="button">Start brushing</button></div>
+    <p class="stars" id="stars"></p>
+    <p class="fine">The camera picture stays on this iPad. Nothing is recorded or sent anywhere.</p>
+  </div>
+</div>
+<div id="fx"></div>
+
+<script type="importmap">
+{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+/* ---------- settings ---------- */
+const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+const SECTIONS = 4, BUGS_PER = 4;
+const ORDER = [0, 1, 3, 2];                       // top-left, top-right, bottom-right, bottom-left (as seen on screen)
+const PROMPTS = ['Brush the top teeth!', 'Now the other top side!', 'Now the bottom teeth!', 'Last one! The other bottom side!'];
+const BUG_COLS = ['#c9d83c', '#e8c43a', '#9fd44a', '#d9b84a'];
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let totalSecs = 120;
+const store = { get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+totalSecs = store.get('sb_secs', 120);
+function showTime(){ $('t1').setAttribute('aria-pressed', totalSecs === 60); $('t2').setAttribute('aria-pressed', totalSecs === 120); }
+$('t1').onclick = () => { totalSecs = 60; store.set('sb_secs', 60); showTime(); };
+$('t2').onclick = () => { totalSecs = 120; store.set('sb_secs', 120); showTime(); };
+showTime();
+function showStars(){ const n = store.get('sb_count', 0); $('stars').textContent = n ? 'Teeth brushed ' + n + (n === 1 ? ' time' : ' times') + ' so far' : ''; }
+showStars();
+
+/* ---------- canvases ---------- */
+const video = $('cam'), view = $('view'), ctx = view.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize(){ DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; view.width = W * DPR; view.height = H * DPR; resizeDinos(); }
+addEventListener('resize', resize);
+
+/* where the video sits on screen (cover, mirrored) */
+let vw = 640, vh = 480;
+function frameBox(){ const s = Math.max(W / vw, H / vh), dw = vw * s, dh = vh * s; return { ox: (W - dw) / 2, oy: (H - dh) / 2, dw, dh }; }
+function toScreen(x, y){ const b = frameBox(); return [b.ox + (1 - x) * b.dw, b.oy + y * b.dh]; }
+function toVideo(sx, sy){ const b = frameBox(); return [1 - (sx - b.ox) / b.dw, (sy - b.oy) / b.dh]; }
+
+/* ---------- face tracking (optional: the game works without it) ---------- */
+let landmarker = null, trackState = 'loading', lastSeen = -1e9, lastVT = -1, lastDetect = 0;
+const face = { ok: false, mx: 0, my: 0, w: 0, ang: 0, open: 0, inner: null };   // smoothed, in screen pixels
+async function loadTracker(){
+  try {
+    const vision = await import('./lib/mediapipe/vision_bundle.mjs');
+    const files = await vision.FilesetResolver.forVisionTasks(new URL('./lib/mediapipe/wasm', location.href).href);
+    const opts = d => ({ baseOptions: { modelAssetPath: MODEL_URL, delegate: d }, runningMode: 'VIDEO', numFaces: 1, minFaceDetectionConfidence: 0.4, minFacePresenceConfidence: 0.4, minTrackingConfidence: 0.4 });
+    try { landmarker = await vision.FaceLandmarker.createFromOptions(files, opts('GPU')); }
+    catch (e) { landmarker = await vision.FaceLandmarker.createFromOptions(files, opts('CPU')); }
+    trackState = 'ready';
+  } catch (e) { console.warn('face tracking unavailable', e); trackState = 'off'; }
+}
+const INNER = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308, 324, 318, 402, 317, 14, 87, 178, 88, 95];
+function track(now){
+  if (!landmarker || video.readyState < 2) return;
+  if (video.currentTime === lastVT || now - lastDetect < 45) return;
+  lastVT = video.currentTime; lastDetect = now;
+  let res; try { res = landmarker.detectForVideo(video, now); } catch (e) { return; }
+  const lm = res && res.faceLandmarks && res.faceLandmarks[0];
+  if (!lm) return;
+  lastSeen = now;
+  const P = i => toScreen(lm[i].x, lm[i].y);
+  const L = P(61), Rr = P(291), up = P(13), lo = P(14);
+  const mx = (L[0] + Rr[0]) / 2, my = (up[1] + lo[1]) / 2, w = Math.hypot(Rr[0] - L[0], Rr[1] - L[1]);
+  const ang = Math.atan2(Rr[1] - L[1], Rr[0] - L[0]), open = Math.hypot(lo[0] - up[0], lo[1] - up[1]) / Math.max(1, w);
+  const k = face.ok ? 0.45 : 1;
+  face.mx += (mx - face.mx) * k; face.my += (my - face.my) * k; face.w += (w - face.w) * k;
+  let da = ang - face.ang; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; face.ang += da * k;
+  face.open += (open - face.open) * k;
+  face.inner = INNER.map(P);
+  face.ok = true;
+  face.vx = (lm[61].x + lm[291].x) / 2; face.vy = (lm[13].y + lm[14].y) / 2; face.vw = Math.hypot(lm[291].x - lm[61].x, (lm[291].y - lm[61].y) * vh / vw);
+}
+function mouth(now){                                   // the mouth frame the game uses this moment
+  if (face.ok && now - lastSeen < 900) return { tracked: true, mx: face.mx, my: face.my, w: Math.max(60, face.w * 1.15), ang: face.ang, open: face.open, inner: face.inner };
+  face.ok = false;
+  const w = Math.min(W, H) * 0.3;
+  return { tracked: false, mx: W / 2, my: H * 0.5, w, ang: 0, open: 0, inner: null };
+}
+
+/* ---------- brushing detection: movement around the mouth ---------- */
+const mc = document.createElement('canvas'), mctx = mc.getContext('2d', { willReadFrequently: true });
+let prev = null, level = 0, brushing = false, tapBoost = 0;
+function motion(m, dt){
+  if (video.readyState < 2){ level = 0; return; }
+  const MW = 96, MH = Math.round(96 * vh / vw);
+  if (mc.width !== MW || mc.height !== MH){ mc.width = MW; mc.height = MH; prev = null; }
+  mctx.drawImage(video, 0, 0, MW, MH);
+  const d = mctx.getImageData(0, 0, MW, MH).data, g = new Uint8Array(MW * MH);
+  for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+  if (!prev){ prev = g; return; }
+  let cx, cy, cw;                                      // box around the mouth in video units
+  if (m.tracked && face.vx != null){ cx = face.vx; cy = face.vy; cw = face.vw * 1.15; }
+  else { const v = toVideo(m.mx, m.my); cx = v[0]; cy = v[1]; cw = m.w / frameBox().dw; }
+  const x0 = clamp(Math.floor((cx - cw * 1.7) * MW), 0, MW - 1), x1 = clamp(Math.ceil((cx + cw * 1.7) * MW), 0, MW);
+  const yScale = vw / vh, y0 = clamp(Math.floor((cy - cw * 1.1 * yScale) * MH), 0, MH - 1), y1 = clamp(Math.ceil((cy + cw * 1.9 * yScale) * MH), 0, MH);
+  let inC = 0, inN = 0, outC = 0, outN = 0;
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++){
+    const j = y * MW + x, moved = Math.abs(g[j] - prev[j]) > 24 ? 1 : 0;
+    if (x >= x0 && x < x1 && y >= y0 && y < y1){ inC += moved; inN++; } else { outC += moved; outN++; }
+  }
+  prev = g;
+  const inE = inN ? inC / inN : 0, outE = outN ? outC / outN : 0;
+  const raw = inE - 0.5 * outE > 0.03 ? 1 : 0;
+  level += ((raw || tapBoost > 0 ? 1 : 0) - level) * clamp(dt * 6, 0, 1);
+  tapBoost = Math.max(0, tapBoost - dt);
+  brushing = level > 0.45;
+  dbg.inE = inE; dbg.outE = outE;
+}
+const dbg = {};
+
+/* ---------- sugar bugs ---------- */
+function bugSprite(col){
+  const c = document.createElement('canvas'), S = 128; c.width = c.height = S; const x = c.getContext('2d');
+  x.translate(S / 2, S / 2);
+  for (let i = 0; i < 14; i++){ const a = i / 14 * Math.PI * 2; x.fillStyle = col; x.beginPath(); x.arc(Math.cos(a) * 40, Math.sin(a) * 40, 16, 0, 7); x.fill(); }
+  x.fillStyle = col; x.beginPath(); x.arc(0, 0, 44, 0, 7); x.fill();
+  x.strokeStyle = 'rgba(43,26,63,.55)'; x.lineWidth = 4; x.beginPath(); x.arc(0, 0, 50, 0, 7); x.stroke();
+  x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(-14, -20, 14, 0, 7); x.fill();
+  for (const ex of [-15, 15]){ x.fillStyle = '#fff'; x.beginPath(); x.arc(ex, -6, 12, 0, 7); x.fill(); x.fillStyle = '#2b1a3f'; x.beginPath(); x.arc(ex + 2, -4, 6, 0, 7); x.fill(); }
+  x.strokeStyle = '#2b1a3f'; x.lineWidth = 5; x.lineCap = 'round'; x.beginPath(); x.arc(0, 12, 12, 0.2, Math.PI - 0.2); x.stroke();
+  return c;
+}
+const sprites = BUG_COLS.map(bugSprite);
+const fuzz = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = 'rgba(214,206,70,1)'; x.fillRect(0, 0, 64, 64);
+  for (let i = 0; i < 70; i++){ x.fillStyle = Math.random() < .5 ? 'rgba(240,226,110,.9)' : 'rgba(170,176,40,.8)'; x.beginPath(); x.arc(Math.random() * 64, Math.random() * 64, 2 + Math.random() * 5, 0, 7); x.fill(); } return c; })();
+let fuzzPat = null;
+const bugs = [];
+function makeBugs(){
+  bugs.length = 0;
+  for (let s = 0; s < SECTIONS; s++){
+    const su = s % 2 ? 1 : -1, sv = s < 2 ? -1 : 1;
+    for (let i = 0; i < BUGS_PER; i++){
+      const phi = 0.3 + i / (BUGS_PER - 1) * 1.2;
+      bugs.push({ s, i, u: su * 0.78 * Math.sin(phi), v: sv * (0.12 + 0.34 * Math.cos(phi)), col: (s + i) % 4, ph: Math.random() * 6, alive: true, pop: 0 });
+    }
+  }
+}
+const parts = [];                                        // bubbles and sparkles, in screen pixels
+function sparkle(x, y, n, col){ for (let i = 0; i < n; i++){ const a = Math.random() * 6.28, v = 80 + Math.random() * 220; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: 0.7 + Math.random() * 0.4, r: 4 + Math.random() * 6, col, kind: 'spark' }); } }
+function bubble(m){ const a = Math.random() * 6.28, r = m.w * (0.35 + Math.random() * 0.45); parts.push({ x: m.mx + Math.cos(a) * r, y: m.my + Math.sin(a) * r * 0.6, vx: (Math.random() - .5) * 40, vy: -30 - Math.random() * 50, life: 1 + Math.random() * 0.8, r: m.w * (0.04 + Math.random() * 0.06), kind: 'bubble' }); }
+
+/* ---------- game state ---------- */
+let state = 'title', stateT = 0, sec = 0, prog = new Array(SECTIONS).fill(0), idleT = 0, nudgeT = 0;
+function startGame(){
+  initAudio(); speak("Let's brush away the sugar bugs!", true);
+  $('cover').hidden = true; $('hud').hidden = false;
+  makeBugs(); prog.fill(0); sec = 0; idleT = 0; nudgeT = 0; state = 'play'; stateT = 0;
+  setTimeout(() => { if (state === 'play' && sec === 0) say(PROMPTS[0]); }, 2400);
+  buildTeeth(); dinosHome();
+}
+function sectionDone(){
+  const s = ORDER[sec];
+  sfx.cheer(); cheer(sec + 1 < SECTIONS ? sec + 1 : -1);
+  sec++;
+  if (sec >= SECTIONS){ finish(); return; }
+  setTimeout(() => { if (state === 'play') say(PROMPTS[sec]); }, 900);
+}
+function finish(){
+  state = 'done'; stateT = 0; $('status').hidden = true; sfx.win(); confetti(); speak('Wow! Sparkly clean teeth!', true); say('Sparkly clean teeth!');
+  const n = store.get('sb_count', 0) + 1; store.set('sb_count', n);
+  allDance();
+  setTimeout(() => {
+    if (state !== 'done') return;
+    $('card').innerHTML = '<h2>Sparkly clean teeth!</h2><p>All the sugar bugs are gone. Teeth brushed ' + n + (n === 1 ? ' time' : ' times') + ' so far.</p><div class="btns"><button class="big" id="again" type="button">Brush again</button></div>';
+    $('again').onclick = () => location.reload();
+    $('cover').hidden = false; $('cover').style.background = 'rgba(43,26,63,.55)';
+  }, 6000);
+}
+let sayTimer = 0;
+function say(t, speakIt = true){ $('say').textContent = t; $('say').classList.remove('quiet'); clearTimeout(sayTimer); sayTimer = setTimeout(() => $('say').classList.add('quiet'), 3800); if (speakIt) speak(t); }
+
+/* ---------- voice and sound ---------- */
+let muted = false, AC = null, master = null, musicGain = null;
+function speak(t, force){
+  if (muted || !('speechSynthesis' in window)) return;
+  try { if (force) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.rate = 0.95; u.pitch = 1.25; u.volume = 1; speechSynthesis.speak(u); } catch (e) {}
+}
+function initAudio(){
+  if (AC){ AC.resume && AC.resume().catch(() => {}); return; }
+  try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(AC.destination);
+    musicGain = AC.createGain(); musicGain.gain.value = 0; musicGain.connect(master); } catch (e) { AC = null; }
+}
+function tone(f, dur, type = 'triangle', vol = 0.2, when = 0, out = null){
+  if (!AC) return; const t0 = AC.currentTime + when, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t0); g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(out || master); o.start(t0); o.stop(t0 + dur + 0.05);
+}
+const sfx = {
+  pop(){ tone(500 + Math.random() * 300, 0.12, 'sine', 0.25); tone(900, 0.1, 'triangle', 0.15, 0.06); },
+  cheer(){ [523, 659, 784].forEach((f, i) => tone(f, 0.22, 'triangle', 0.22, i * 0.1)); },
+  win(){ [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.3, 'triangle', 0.22, i * 0.14)); },
+};
+const TUNE = [392, 440, 523, 440, 587, 523, 440, 392, 330, 392, 440, 523, 659, 587, 523, 440];
+let beat = 0, nextBeat = 0;
+function music(){
+  if (!AC || !musicGain) return;
+  const want = state === 'play' && brushing ? 0.9 : 0;
+  musicGain.gain.setTargetAtTime(want, AC.currentTime, 0.25);
+  if (AC.currentTime > nextBeat - 0.05){
+    if (nextBeat < AC.currentTime) nextBeat = AC.currentTime + 0.05;
+    const f = TUNE[beat % TUNE.length]; tone(f, 0.22, 'triangle', 0.12, nextBeat - AC.currentTime, musicGain);
+    if (beat % 2 === 0) tone(f / 2, 0.3, 'sine', 0.1, nextBeat - AC.currentTime, musicGain);
+    beat++; nextBeat += 0.24;
+  }
+}
+$('sound').onclick = () => { muted = !muted; initAudio(); if (master) master.gain.value = muted ? 0 : 0.5; if (muted && 'speechSynthesis' in window) speechSynthesis.cancel(); $('sound').textContent = muted ? 'Sound off' : 'Sound on'; $('sound').setAttribute('aria-pressed', muted); };
+$('stop').onclick = () => location.reload();
+function confetti(){ if (REDUCED) return; const cols = ['#ffc93c', '#5fe0b5', '#39c6d6', '#ff5fa2', '#9b6bd6']; for (let i = 0; i < 60; i++){ const d = document.createElement('div'); d.className = 'conf'; d.style.left = Math.random() * 100 + '%'; d.style.background = cols[i % 5]; d.style.animationDelay = Math.random() * 0.9 + 's'; $('fx').appendChild(d); setTimeout(() => d.remove(), 4000); } }
+
+/* ---------- tooth progress ---------- */
+const TOOTH = '<svg viewBox="0 0 30 30" aria-hidden="true"><path d="M8 3c-4 0-6 3-6 7 0 5 2 7 3 11 1 4 2 6 4 6 3 0 2-8 6-8s3 8 6 8c2 0 3-2 4-6 1-4 3-6 3-11 0-4-2-7-6-7-3 0-4 2-7 2S11 3 8 3z"></path></svg>';
+function buildTeeth(){ let h = ''; for (let i = 0; i < SECTIONS; i++) h += '<div class="slot" id="slot' + i + '">' + TOOTH + '</div>'; $('teeth').innerHTML = h; }
+function updateTeeth(){ for (let i = 0; i < SECTIONS; i++){ const el = $('slot' + i); if (!el) continue; el.style.setProperty('--p', Math.round(prog[ORDER[i]] * 100)); el.classList.toggle('active', state === 'play' && i === sec); el.classList.toggle('done', prog[ORDER[i]] >= 1); } }
+
+/* ---------- drawing ---------- */
+function drawFrame(now, dt, m){
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (video.readyState >= 2){
+    const b = frameBox(); ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(video, W - b.ox - b.dw, b.oy, b.dw, b.dh); ctx.restore();
+  } else { ctx.fillStyle = '#2b1a3f'; ctx.fillRect(0, 0, W, H); }
+  if (state !== 'play' && state !== 'done') return;
+  const t = now / 1000;
+
+  // plaque coating on the teeth when the mouth is open
+  if (m.tracked && m.inner && m.open > 0.12){
+    if (!fuzzPat) fuzzPat = ctx.createPattern(fuzz, 'repeat');
+    ctx.save(); ctx.beginPath(); m.inner.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.clip();
+    ctx.translate(m.mx, m.my); ctx.rotate(m.ang);
+    for (let s = 0; s < SECTIONS; s++){ const left = s % 2 === 0, top = s < 2, a = 1 - prog[s]; if (a <= 0.01) continue;
+      ctx.globalAlpha = 0.62 * a; ctx.fillStyle = fuzzPat; ctx.fillRect(left ? -m.w : 0, top ? -m.w : 0, m.w, m.w); }
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+  // guide ring when the face is not being tracked
+  if (!m.tracked && state === 'play'){
+    ctx.save(); ctx.strokeStyle = 'rgba(255,246,227,.85)'; ctx.lineWidth = 6; ctx.setLineDash([18, 14]); ctx.lineDashOffset = -t * 30;
+    ctx.beginPath(); ctx.ellipse(m.mx, m.my, m.w * 0.62, m.w * 0.36, 0, 0, 7); ctx.stroke(); ctx.restore();
+  }
+  // sugar bugs
+  const active = state === 'play' ? ORDER[sec] : -1;
+  ctx.save(); ctx.translate(m.mx, m.my); ctx.rotate(m.ang);
+  for (const b of bugs){
+    if (!b.alive && b.pop <= 0) continue;
+    const sz = Math.max(30, m.w * 0.27) * (b.s === active ? 1.15 : 0.95);
+    let x = b.u * m.w, y = b.v * m.w * (m.tracked ? 1 + m.open * 1.4 : 1), sc = 1, rot = Math.sin(t * 3 + b.ph) * 0.15;
+    if (b.s === active && brushing && b.alive){ x += Math.sin(t * 40 + b.ph) * 3; rot += Math.sin(t * 25 + b.ph) * 0.3; }
+    else y += Math.sin(t * 2.5 + b.ph) * 3;
+    if (!b.alive){ b.pop -= dt; const k = 1 - b.pop / 0.35; sc = 1 + k * 0.6; ctx.globalAlpha = Math.max(0, 1 - k); }
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot - m.ang * 0); ctx.scale(sc, sc); ctx.drawImage(sprites[b.col], -sz / 2, -sz / 2, sz, sz); ctx.restore(); ctx.globalAlpha = 1;
+  }
+  // arrow over the side to brush
+  if (state === 'play'){
+    const su = active % 2 ? 1 : -1, sv = active < 2 ? -1 : 1, ax = su * m.w * 0.5, ay = sv * m.w * (0.72 + Math.sin(t * 5) * 0.06);
+    ctx.save(); ctx.translate(ax, ay); if (sv > 0) ctx.rotate(Math.PI);
+    ctx.fillStyle = '#ffc93c'; ctx.strokeStyle = '#2b1a3f'; ctx.lineWidth = 4; const a = Math.max(18, m.w * 0.12);
+    ctx.beginPath(); ctx.moveTo(0, a); ctx.lineTo(-a, -a * 0.2); ctx.lineTo(-a * 0.4, -a * 0.2); ctx.lineTo(-a * 0.4, -a); ctx.lineTo(a * 0.4, -a); ctx.lineTo(a * 0.4, -a * 0.2); ctx.lineTo(a, -a * 0.2); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+  ctx.restore();
+  // bubbles and sparkles
+  for (let i = parts.length - 1; i >= 0; i--){
+    const p = parts[i]; p.life -= dt; if (p.life <= 0){ parts.splice(i, 1); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt; if (p.kind === 'spark') p.vy += 300 * dt;
+    if (p.kind === 'bubble'){ ctx.globalAlpha = Math.min(1, p.life); ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x - p.r * .35, p.y - p.r * .35, p.r * .25, 0, 7); ctx.fill(); }
+    else { ctx.globalAlpha = Math.min(1, p.life * 1.5); ctx.fillStyle = p.col; star(p.x, p.y, p.r); }
+  }
+  ctx.globalAlpha = 1;
+}
+function star(x, y, r){ ctx.beginPath(); for (let i = 0; i < 10; i++){ const a = i / 10 * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); }
+
+/* ---------- per-frame game logic ---------- */
+function update(now, dt, m){
+  if (state !== 'play') return;
+  stateT += dt;
+  const s = ORDER[sec], per = totalSecs / SECTIONS;
+  if (brushing){
+    idleT = 0;
+    prog[s] = Math.min(1, prog[s] + dt / per);
+    if (Math.random() < dt * 14) bubble(m);
+    const want = Math.floor(prog[s] * BUGS_PER + 1e-6);
+    let killed = bugs.filter(b => b.s === s && !b.alive).length;
+    while (killed < want){
+      const b = bugs.find(b => b.s === s && b.alive); if (!b) break;
+      b.alive = false; b.pop = 0.35; killed++; sfx.pop(); dinoHop();
+      const c = Math.cos(m.ang), sn = Math.sin(m.ang), lx = b.u * m.w, ly = b.v * m.w;
+      sparkle(m.mx + lx * c - ly * sn, m.my + lx * sn + ly * c, 12, ['#ffc93c', '#fff', '#5fe0b5'][killed % 3]);
+    }
+    if (prog[s] >= 1) sectionDone();
+  } else {
+    idleT += dt; nudgeT -= dt;
+    if (idleT > 7 && nudgeT <= 0 && stateT > 4){ say('Keep brushing!'); nudgeT = 12; }
+  }
+  updateTeeth();
+  const st = $('status');
+  if (trackState === 'loading') st.textContent = 'Getting ready to find your mouth';
+  else if (!m.tracked) st.textContent = 'Put your mouth in the circle';
+  else st.textContent = '';
+  st.hidden = !st.textContent;
+}
+
+/* ---------- dinosaur cheer squad ---------- */
+const dc = $('dinos');
+const renderer = new THREE.WebGLRenderer({ canvas: dc, alpha: true, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+const scene = new THREE.Scene(), cam3 = new THREE.PerspectiveCamera(30, 1, 0.1, 100); cam3.position.set(0, 1, 22); cam3.lookAt(0, 0, 0);
+scene.add(new THREE.HemisphereLight(0xfff4e0, 0x6b5a8f, 2.2)); const dl = new THREE.DirectionalLight(0xffffff, 1.8); dl.position.set(3, 6, 8); scene.add(dl);
+const DINOS = [{ file: '01_amber_dinosaur', flier: false }, { file: '02_aqua_pterosaur', flier: true }, { file: '03_lime_pterosaur', flier: true }, { file: '04_mint_pterosaur', flier: true }];
+const dinos = [];
+let viewH = 1, viewW = 1;
+function resizeDinos(){ renderer.setSize(W, H, false); cam3.aspect = W / H; cam3.updateProjectionMatrix(); viewH = 2 * 22 * Math.tan(15 * Math.PI / 180); viewW = viewH * cam3.aspect; dinos.forEach(layoutDino); }
+function layoutDino(d){
+  const sz = clamp(viewH * 0.2, 1, 4) / 3.2, gap = Math.min(viewW / 4.6, 3.4);
+  d.scale = sz; d.homeX = -viewW / 2 + gap * 0.62 + d.i * gap; d.homeY = -viewH / 2 + 0.25;
+}
+async function loadDinos(){
+  const loader = new GLTFLoader();
+  for (let i = 0; i < DINOS.length; i++){
+    const g = await loader.loadAsync('./models/' + DINOS[i].file + '.glb'), root = g.scene, wrap = new THREE.Group(), rig = new THREE.Group();
+    root.rotation.x = -Math.PI / 2; wrap.add(root); wrap.rotation.y = Math.PI; rig.add(wrap); scene.add(rig);
+    const n = {}; for (const k of ['head', 'arm_L', 'arm_R', 'wing_L', 'wing_R', 'tail_segment_01', 'tail_segment_02', 'lower_jaw_or_beak', 'upper_leg_L', 'upper_leg_R']) n[k] = root.getObjectByName(k);
+    const d = { i, rig, n, flier: DINOS[i].flier, out: i === 0 ? 1 : 0, want: 0, cheer: 0, dance: 0, ph: i * 1.3, spin: 0 };
+    layoutDino(d); rig.position.set(d.homeX, d.homeY - 6, 0); dinos.push(d);
+  }
+}
+function dinosHome(){ dinos.forEach((d, i) => { d.want = i === 0 ? 1 : 0; }); }
+function dinoHop(){ if (dinos[0]) dinos[0].cheer = 0.6; }
+function cheer(next){ if (next > 0 && dinos[next]){ dinos[next].want = 1; dinos[next].cheer = 1; } dinos.forEach(d => { if (d.want) d.cheer = Math.max(d.cheer, 0.7); }); }
+function allDance(){ dinos.forEach(d => { d.want = 1; d.dance = 1; }); }
+function rot(o, x, y, z){ if (o) o.rotation.set(x, y, z); }
+function updateDinos(t, dt){
+  for (const d of dinos){
+    d.out += ((state === 'title' ? 0 : d.want) - d.out) * clamp(dt * 3, 0, 1);
+    d.cheer = Math.max(0, d.cheer - dt);
+    const ch = d.cheer > 0 ? Math.sin(Math.PI * (1 - d.cheer)) : 0, dance = d.dance ? 0.5 + 0.5 * Math.sin(t * 7 + d.ph) : 0, hype = Math.max(ch, dance);
+    const bob = Math.abs(Math.sin(t * 3 + d.ph)) * 0.12 * (brushing ? 2.5 : 1);
+    d.rig.position.set(d.homeX, d.homeY + (d.out - 1) * 6 + bob + hype * 1.4, 0);
+    d.rig.scale.setScalar(d.scale);
+    d.spin = d.dance ? d.spin + dt * 2.5 : d.spin * Math.max(0, 1 - dt * 4);
+    d.rig.rotation.set(0, Math.sin(t * 0.8 + d.ph) * 0.35 + d.spin, 0);
+    rot(d.n.head, 0.35 * hype, 0, Math.sin(t * 2 + d.ph) * 0.2);
+    rot(d.n.lower_jaw_or_beak, d.flier ? -0.12 * hype : -0.45 * hype, 0, 0);
+    if (d.flier){ const f = hype * (0.9 + 0.5 * Math.sin(t * 16)) + 0.08 + 0.06 * Math.sin(t * 3 + d.ph); rot(d.n.arm_L, 0, f, 0); rot(d.n.arm_R, 0, -f, 0); rot(d.n.wing_L, 0, f * 0.4, 0); rot(d.n.wing_R, 0, -f * 0.4, 0); }
+    else { rot(d.n.arm_L, hype * 1.6 + Math.sin(t * 4) * 0.2, 0, 0); rot(d.n.arm_R, hype * 1.6 - Math.sin(t * 4) * 0.2, 0, 0); }
+    const wag = Math.sin(t * 6 + d.ph) * (0.2 + 0.3 * hype); rot(d.n.tail_segment_01, 0, 0, wag); rot(d.n.tail_segment_02, 0, 0, wag);
+  }
+  renderer.render(scene, cam3);
+}
+
+/* ---------- start ---------- */
+async function startCamera(){
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('nocam');
+  const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  video.srcObject = stream; await video.play().catch(() => {});
+  await new Promise(r => { if (video.videoWidth) r(); else video.onloadedmetadata = r; setTimeout(r, 3000); });
+  vw = video.videoWidth || 640; vh = video.videoHeight || 480;
+}
+$('go').onclick = async () => {
+  const b = $('go'); b.disabled = true; b.textContent = 'Opening the camera';
+  initAudio(); speak(' ', false);
+  try { await startCamera(); }
+  catch (e) {
+    b.disabled = false; b.textContent = 'Try again';
+    const p = document.createElement('p'); p.className = 'fine';
+    p.textContent = e && e.name === 'NotAllowedError' ? 'The camera was blocked. On the iPad open Settings, then Safari, then Camera, choose Allow, and reload this page.' : 'No camera was found. This game needs the front camera on the iPad.';
+    $('card').appendChild(p); return;
+  }
+  startGame();
+};
+addEventListener('keydown', e => { if (e.code === 'Space' || e.key === ' '){ e.preventDefault(); if (state === 'title' && !$('go').disabled) $('go').click(); else if (state === 'play') tapBoost = 0.7; } });
+view.addEventListener('pointerdown', () => { if (state === 'play') tapBoost = 0.7; });   // a grown-up tap counts as brushing, in case the camera misses it
+
+resize();
+loadDinos().catch(e => console.warn('dinosaurs did not load', e));
+loadTracker();
+let last = performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  try {
+    track(now);
+    const m = mouth(now);
+    if (state === 'play') motion(m, dt);
+    update(now, dt, m);
+    drawFrame(now, dt, m);
+    music();
+    updateDinos(now / 1000, dt);
+  } catch (err) { console.error(err); }
+}
+requestAnimationFrame(frame);
+window.__brush = { get state(){ return state; }, get sec(){ return sec; }, prog, dbg, get track(){ return trackState; }, get brushing(){ return brushing; }, push(s){ tapBoost = s; } };
+</script>
+</body>
+</html>
