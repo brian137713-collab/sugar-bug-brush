@@ -58,11 +58,12 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 @keyframes twinkle{50%{transform:scale(.55) rotate(45deg);opacity:.7}}
 #left{font-size:13px;font-weight:800;color:#fff;background:rgba(43,26,63,.55);border-radius:999px;padding:2px 10px;letter-spacing:.02em;margin-left:8px}
 #say{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--trainH) + 12px);
-  background:rgba(43,26,63,.84);color:#fff;font-family:var(--font-display);font-weight:800;font-size:clamp(22px,4.2vw,40px);line-height:1.15;
-  border-radius:22px;padding:8px 22px;text-align:center;width:max-content;max-width:min(88vw,640px);text-wrap:balance;transition:opacity .35s,transform .35s}
+  background:rgba(43,26,63,.84);color:#fff;font-family:var(--font-display);font-weight:800;font-size:clamp(20px,3.4vw,32px);line-height:1.15;
+  border-radius:22px;padding:7px 20px;text-align:center;width:max-content;max-width:min(88vw,560px);text-wrap:balance;transition:opacity .35s,transform .35s,top .35s,left .35s}
+#say.ghost:not(.quiet),#status.ghost{opacity:.4}
 #say.quiet{opacity:0;transform:translateX(-50%) scale(.92)}
 #status{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(10px,var(--sat)) + 92px);
-  background:rgba(43,26,63,.7);color:#fff;border-radius:999px;padding:5px 14px;font-size:14px;white-space:nowrap;font-weight:800;text-align:center;max-width:90vw}
+  background:rgba(43,26,63,.7);color:#fff;border-radius:999px;padding:5px 14px;font-size:14px;white-space:nowrap;font-weight:800;text-align:center;max-width:90vw;transition:opacity .35s,top .35s,left .35s}
 
 /* ---- gear (grown-ups) ---- */
 #gear{position:fixed;z-index:8;top:calc(max(10px,var(--sat)));right:calc(max(12px,var(--sar)));width:56px;height:56px;border-radius:50%;
@@ -117,7 +118,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
   .card{padding:16px 16px 18px;gap:10px}.card p{font-size:17px}.big{font-size:26px;min-height:64px}
   .hero{height:52px}.hero img{width:52px;height:52px}
   .stamps{gap:3px}.stamp{width:38px}.stamp i{width:37px;height:37px;border-width:2.5px!important}.stamp svg{width:28px;height:28px}
-  #say{font-size:24px}
+  #say{font-size:21px}
 }
 @media (max-height:560px){.hero{display:none}.card{gap:8px;padding-top:14px}}
 </style>
@@ -257,9 +258,10 @@ function track(now){
   face.vx = nvx; face.vy = nvy; face.vw = nvw; face.lastT = now;
   face.ok = true; lastSeen = now;
 }
+let fakeY = 0;
 function fakeFaceUpdate(now){                           // test hook: a tracked, open mouth in the middle of the play area
   const w = Math.min(W, H) * 0.22, t = now / 1000;
-  face.mx = W / 2; face.my = playMid(); face.w = w; face.ang = 0.06 * Math.sin(t * 0.7); face.open = fakeOpen;
+  face.mx = W / 2; face.my = fakeY ? H * fakeY : playMid(); face.w = w; face.ang = 0.06 * Math.sin(t * 0.7); face.open = fakeOpen;
   const c = Math.cos(face.ang), s = Math.sin(face.ang), hw = w * 0.46, hh = w * face.open * 0.5;
   for (let i = 0; i < INNER.length; i++){
     const a = Math.PI + (i / INNER.length) * Math.PI * 2, lx = Math.cos(a) * hw, ly = -Math.sin(a) * hh * (Math.sin(a) > 0 ? 0.9 : 1.1);
@@ -805,6 +807,41 @@ function update(now, dt, m){
   st.hidden = !txt;
 }
 
+/* ---------- words never sit on the mouth: each text goes where it is clear of the mouth, its bugs, arrow and foam ---------- */
+const textAt = { say: 'bottom', status: 'top' };
+function placeTexts(m){
+  const sal = 8, sar = 8;
+  const ry = m.w * (m.tracked ? 1.0 + m.open * 1.2 : 0.95) + 24, rx = m.w * 0.95 + 28;   // how far the bugs, the arrow and the foam reach round the mouth
+  const box = { x0: m.mx - rx, x1: m.mx + rx, y0: m.my - ry, y1: m.my + ry };
+  const topY = hudBottom + 8, botY = trainTop - 12;
+  const hit = (r, b) => Math.max(0, Math.min(r.x1, b.x1) - Math.max(r.x0, b.x0)) * Math.max(0, Math.min(r.y1, b.y1) - Math.max(r.y0, b.y0));
+  let taken = null;                                         // where the speech bubble went: the hint keeps off it too
+  const overlap = r => hit(r, box) + (taken ? 4 * hit(r, taken) : 0);
+  const put = (el, key, below) => {
+    if (el.hidden || !el.textContent) return;
+    el.style.maxWidth = ''; const w = Math.min(el.offsetWidth || 200, W - 24), h = el.offsetHeight || 40;
+    const leftW = box.x0 - sal - 16, rightW = W - sar - 16 - box.x1, side = Math.max(leftW, rightW);
+    const lines = Math.ceil(w / Math.max(1, side - 16)), sh = h * lines;
+    const spots = {
+      top: { cx: W / 2, y: topY + below, mw: '', r: { x0: (W - w) / 2, x1: (W + w) / 2, y0: topY + below, y1: topY + below + h } },
+      bottom: { cx: W / 2, y: botY - h, mw: '', r: { x0: (W - w) / 2, x1: (W + w) / 2, y0: botY - h, y1: botY } },
+    };
+    if (side >= 150 && lines <= 3){                         // landscape: beside the mouth
+      const cx = leftW >= rightW ? sal + 8 + leftW / 2 : box.x1 + 8 + rightW / 2, y = Math.max(topY + below, Math.min(botY - sh, m.my - sh / 2));
+      spots.side = { cx, y, mw: Math.floor(side - 16) + 'px', r: { x0: cx - side / 2, x1: cx + side / 2, y0: y, y1: y + sh } };
+    }
+    let best = textAt[key] in spots ? textAt[key] : 'bottom';
+    if (overlap(spots[best].r) > 0) for (const k in spots) if (overlap(spots[k].r) < overlap(spots[best].r)) best = k;
+    textAt[key] = best; const sp = spots[best];
+    el.style.left = sp.cx + 'px'; el.style.top = sp.y + 'px'; el.style.bottom = 'auto'; el.style.maxWidth = sp.mw;
+    el.classList.toggle('ghost', hit(sp.r, box) > 0);
+    return sp.r;
+  };
+  const say = $('say'), st = $('status'), sayOn = !say.classList.contains('quiet') && say.textContent;
+  const r = put(say, 'say', 0); if (sayOn && r) taken = r;
+  put(st, 'status', sayOn && textAt.say === 'top' ? say.offsetHeight + 8 : 0);
+}
+
 /* ---------- toy train (train.js), loaded in the background; the game runs without it ---------- */
 let train = null, trainErr = 0, layoutT = 0;
 const trainOpts = { state: 'title', brushing: false, activeSection: 0 };
@@ -870,6 +907,7 @@ function frame(now){
     if (state === 'play' && !paused) motion(m, dt); else { brushing = false; level = 0; }
     update(now, dt, m);
     drawFrame(now, dt, m);
+    placeTexts(m);
     music();
   } catch (err) { console.error(err); }
   if (train){
@@ -884,7 +922,8 @@ window.__brush = {
   get state(){ return state; }, get sec(){ return sec; }, prog, dbg, get track(){ return trackState; }, get brushing(){ return brushing; },
   get train(){ return !!train; }, get paused(){ return paused; },
   push(s){ tapBoost = s; },
-  fakeFace(on, open){ fake = !!on; fakeOpen = open == null ? 0.42 : open; if (!fake){ face.ok = false; lastSeen = -1e9; } },
+  sayTest(t){ say(t, false); },
+  fakeFace(on, open, y){ fake = !!on; fakeOpen = open == null ? 0.42 : open; fakeY = y || 0; if (!fake){ face.ok = false; lastSeen = -1e9; } },
   setProg(s, p){ prog[s] = p; },
 };
 </script>
